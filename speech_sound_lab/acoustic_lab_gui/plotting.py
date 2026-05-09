@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from matplotlib.figure import Figure
+
+from .analysis import AnalysisResult
+
+
+@dataclass
+class Markers:
+    vowel_start_s: float | None = None
+    vowel_end_s: float | None = None
+    burst_s: float | None = None
+    voicing_onset_s: float | None = None
+
+
+def draw_analysis_figure(fig: Figure, result: AnalysisResult | None, markers: Markers | None = None) -> None:
+    """Draw waveform, spectrogram, F0 and intensity into an existing Figure."""
+    fig.clear()
+    ax_wave = fig.add_subplot(3, 1, 1)
+    ax_spec = fig.add_subplot(3, 1, 2, sharex=ax_wave)
+    ax_f0 = fig.add_subplot(3, 1, 3, sharex=ax_wave)
+
+    if result is None:
+        ax_wave.text(0.5, 0.5, "Carregue ou grave áudio e clique Analyze.", ha="center", va="center")
+        ax_wave.set_axis_off()
+        ax_spec.set_axis_off()
+        ax_f0.set_axis_off()
+        fig.tight_layout()
+        return
+
+    y = result.y
+    sr = result.sr
+    t = np.arange(len(y)) / float(sr)
+
+    # Waveform.
+    ax_wave.plot(t, y, linewidth=0.7)
+    ax_wave.set_title("Waveform / marcadores manuais")
+    ax_wave.set_ylabel("amplitude")
+    ax_wave.grid(True, alpha=0.25)
+    ax_wave.set_ylim(-max(1e-6, np.max(np.abs(y))) * 1.1, max(1e-6, np.max(np.abs(y))) * 1.1)
+
+    # Spectrogram.
+    if result.spectrogram_db.size:
+        extent = [
+            float(result.spectrogram_times[0]) if len(result.spectrogram_times) else 0.0,
+            float(result.spectrogram_times[-1]) if len(result.spectrogram_times) else result.duration_s,
+            float(result.spectrogram_freqs[0]) if len(result.spectrogram_freqs) else 0.0,
+            float(result.spectrogram_freqs[-1]) if len(result.spectrogram_freqs) else sr / 2.0,
+        ]
+        ax_spec.imshow(
+            result.spectrogram_db,
+            origin="lower",
+            aspect="auto",
+            extent=extent,
+            interpolation="nearest",
+        )
+        ax_spec.set_ylim(0, min(8000, sr / 2.0))
+    ax_spec.set_title("Espectrograma em dB relativo")
+    ax_spec.set_ylabel("Hz")
+
+    # F0 and intensity.
+    valid = np.isfinite(result.f0_rel_st)
+    ax_f0.plot(result.times[valid], result.f0_rel_st[valid], marker="o", markersize=2.0, linewidth=0.8, label="F0 relativo (st)")
+    ax_f0.axhline(0, linestyle="--", linewidth=0.8)
+    ax_f0.set_title("Contorno de F0 normalizado + intensidade RMS")
+    ax_f0.set_xlabel("tempo após corte de silêncio (s)")
+    ax_f0.set_ylabel("F0 rel. (semitons)")
+    ax_f0.grid(True, alpha=0.25)
+    if np.isfinite(result.f0_rel_st).any():
+        lo = np.nanpercentile(result.f0_rel_st, 3) - 1.0
+        hi = np.nanpercentile(result.f0_rel_st, 97) + 1.0
+        if np.isfinite(lo) and np.isfinite(hi) and hi > lo:
+            ax_f0.set_ylim(lo, hi)
+
+    ax_int = ax_f0.twinx()
+    n = min(len(result.times), len(result.intensity_db_rel))
+    if n:
+        ax_int.plot(result.times[:n], result.intensity_db_rel[:n], linewidth=0.7, alpha=0.55, label="RMS dB rel.")
+    ax_int.set_ylabel("RMS dB rel.")
+    ax_int.set_ylim(-60, 3)
+
+    if markers is not None:
+        _draw_markers(ax_wave, markers)
+        _draw_markers(ax_spec, markers)
+        _draw_markers(ax_f0, markers)
+
+    ax_wave.set_xlim(0, max(result.duration_s, 0.01))
+    fig.tight_layout()
+
+
+def _draw_markers(ax, markers: Markers) -> None:
+    items = [
+        (markers.vowel_start_s, "vowel start", "--"),
+        (markers.vowel_end_s, "vowel end", "--"),
+        (markers.burst_s, "burst", "-"),
+        (markers.voicing_onset_s, "voicing", "-"),
+    ]
+    ymin, ymax = ax.get_ylim()
+    for x, label, style in items:
+        if x is None or not np.isfinite(x):
+            continue
+        ax.axvline(float(x), linestyle=style, linewidth=1.2)
+        try:
+            ax.text(float(x), ymax, f" {label}", rotation=90, va="top", ha="left", fontsize=8)
+        except Exception:
+            pass

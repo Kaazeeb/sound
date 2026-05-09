@@ -1,0 +1,11 @@
+[project]
+name = "speech-sound-lab-gui"
+version = "0.1.0"
+description = "GUI local para gravação e análise acústica técnica de fala."
+requires-python = ">=3.10"
+readme = "README.md"
+authors = [{name = "OpenAI ChatGPT"}]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
