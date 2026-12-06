@@ -1,131 +1,201 @@
-# Speech Sound Lab GUI
+# Speech Sound Lab 0.2
 
-Software simples, técnico e local para gravar e analisar áudio de fala.
+Análise acústica local de fala, com foco no contorno de frequência fundamental
+(F0) e no estudo dos tons do mandarim. Inclui API Python, linha de comando,
+comparação com uma gravação de referência e a interface gráfica existente.
 
-O objetivo é medir indicadores acústicos objetivos que são úteis para treino de pronúncia, especialmente quando você quer inspecionar tons, duração, intensidade, aspiração/VOT e qualidade vocálica. O programa não tenta dizer se uma pronúncia está "correta"; ele expõe medições para você interpretar.
-
-## Indicadores implementados
-
-- **Duração** do áudio analisado, depois de corte opcional de silêncio.
-- **F0 / pitch** por quadro usando `librosa.yin` por padrão. Também há opção `pyin` na GUI, mais conservadora, mas bem mais lenta.
-- **F0 relativo em semitons**, normalizado pela mediana da própria gravação.
-- **Resumo do contorno de F0**: F0 inicial/final, diferença início→fim, range, inclinação linear, percentual vozeado.
-- **Intensidade relativa** via RMS em dB relativo ao maior RMS do próprio áudio.
-- **Espectrograma** em dB.
-- **Formantes F1/F2/F3** da região vocálica selecionada.
-  - Usa ``praat-parselmouth` se estiver instalado.
-  - Usa LPC interno como fallback se Parselmouth não estiver disponível.
-- **VOT manual**: você marca `burst` e `voicing onset` no gráfico, e o app calcula a diferença em ms.
-- **Exportação** de relatório JSON, séries temporais CSV e gráfico PNG.
+**O resultado tonal é uma hipótese acústica conservadora para uma sílaba
+isolada.** O aplicativo pode se abster. Ele não reconhece palavras, não verifica
+pronúncia completa e ainda não tem acurácia demonstrada em um corpus independente
+de falantes. Testes sintéticos verificam o processamento, não substituem essa
+validação.
 
 ## Instalação
 
-Recomendado: Python 3.10, 3.11 ou 3.12.
+Na pasta `speech_sound_lab`, use Python 3.10 ou superior. Python 3.12 é uma opção
+conservadora para compatibilidade com bibliotecas de áudio. Crie um ambiente:
 
-```bash
+```powershell
 python -m venv .venv
-source .venv/bin/activate   # Linux/macOS
-# .venv\Scripts\activate    # Windows PowerShell/CMD
-
-pip install --upgrade pip
-pip install -r requirements.txt
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install ".[gui,dev]"
 ```
 
-Opcional, mas recomendado para formantes mais confiáveis:
+Em Linux/macOS, ative com `source .venv/bin/activate`. A instalação mínima,
+sem GUI nem acesso ao microfone, é `python -m pip install .`.
+Para formantes com Praat, instale `python -m pip install ".[praat]"`.
+`pip install -r requirements.txt` continua instalando o aplicativo com GUI.
+Tkinter deve estar disponível na instalação do Python para a interface.
+Em alguns sistemas Linux, instale também Tk e PortAudio pelo gerenciador do sistema.
+
+## Análise sem GUI
 
 ```bash
-pip install -r requirements-optional.txt
+speech-sound-lab analyze minha_silaba.wav --expected-tone 2 --json relatorio.json --csv quadros.csv
+speech-sound-lab analyze minha_silaba.wav --reference-audio modelo.wav --skip-formants
+speech-sound-lab analyze trecho.wav --no-trim --tone-start 0.25 --tone-end 0.95
 ```
 
-Em Linux, o `sounddevice` pode precisar de PortAudio instalado no sistema:
+A alternativa sem usar o executável instalado é
+`python -m acoustic_lab_gui.cli analyze minha_silaba.wav`.
+Sem `--json`, o relatório JSON vai para stdout. Arquivos WAV e FLAC são boas
+opções; os formatos efetivamente suportados dependem do libsndfile instalado.
+O processamento é local e não envia áudio para serviços externos.
 
-```bash
-sudo apt-get install portaudio19-dev
+Opções principais:
+
+| Opção | Uso |
+|---|---|
+| `--pitch-method pyin` | Padrão: rastreamento probabilístico de F0, mais lento |
+| `--pitch-method yin` | Alternativa rápida, com filtro de periodicidade e energia |
+| `--fmin 60 --fmax 500` | Faixa de F0 em Hz; ajuste à voz e inspecione avisos de borda |
+| `--expected-tone 1..5` | Alvo de estudo; não força a classificação observada |
+| `--reference-hz 180` | Referência fixa de F0 para semitons entre sessões |
+| `--reference-audio modelo.wav` | Diferença de forma, registro e duração para uma sílaba modelo |
+| `--no-trim` | Preserva os silêncios inicial e final |
+| `--tone-start / --tone-end` | Delimita uma sílaba, em segundos do áudio após corte opcional |
+| `--skip-formants` | Desativa a análise secundária de formantes |
+
+Use `--no-trim` quando seus marcadores forem coordenadas do arquivo original.
+Sem isso, some `trim_offset_s` para converter coordenadas analisadas em
+coordenadas de origem. O CSV já inclui as duas: `time_s` e `source_time_s`.
+Na comparação, a seleção tonal vale para sua gravação; o arquivo modelo deve
+conter uma única sílaba completa.
+
+A primeira chamada de pYIN pode demorar por causa de importação/compilação do
+Numba. O programa limita arquivos a 120 segundos por padrão; o uso recomendado
+é uma sílaba por análise. Na API, `max_duration_s` permite um limite explícito
+de até 3600 segundos. Isso não transforma a classificação em análise de frases.
+
+## O que mudou tecnicamente
+
+- pYIN passou a ser o padrão. A saída passa por critérios de energia absoluta,
+  energia relativa e periodicidade; silêncio e ruído não recebem automaticamente
+  um F0 confiável.
+- A análise de pitch usa até 16 kHz com reamostragem antialiasing. Janelas e passos
+  mantêm a duração temporal entre arquivos de 8, 16, 44,1 ou 48 kHz.
+- A janela é ampliada quando necessário para conter pelo menos três períodos
+  na frequência mínima. Não há redução silenciosa que inviabilize vozes graves.
+- Entrada, parâmetros, limites temporais e valores não finitos são validados.
+  Uma falha do estimador é informada como erro, não como “sem voz”.
+- Há diagnóstico de clipping, ausência de voz, proximidade dos limites de F0
+  e saltos grandes que podem indicar erros de oitava.
+- O módulo tonal usa F0 em semitons, características robustas do contorno e
+  recusa decisões sem evidência suficiente. Não interpola através de lacunas longas.
+- Relatórios registram parâmetros, versões das bibliotecas, SHA-256 do arquivo na CLI,
+  origem temporal, método de confiança e valores ausentes como JSON `null`.
+- A avaliação de corpus mantém erros e abstenções no denominador; não infla
+  acurácia descartando gravações difíceis.
+
+A [revisão técnica](docs/TECHNICAL_REVIEW.md) detalha os problemas encontrados
+e as decisões. O [protocolo de validação](docs/VALIDATION.md) explica como medir
+desempenho em fala real.
+
+## Interpretando os resultados
+
+`tone_analysis.predicted_tone` contém 1, 2, 3 ou 4 quando existe uma decisão
+aceita; `null` significa abstenção. `candidate_tone` é apenas a hipótese mais
+próxima e não deve substituir uma abstenção. Leia `status`, `reasons`,
+`warnings` e `feedback`.
+
+O contorno de T1 é aproximadamente nivelado; T2 sobe; a realização completa
+isolada de T3 pode descer e subir; T4 cai. Essa descrição não basta para
+reconhecer todos os tons da fala natural. T3 frequentemente tem outras
+realizações, o tom neutro depende de contexto, e coarticulação, foco e sandhi
+alteram os contornos. O programa não infere tom lexical subjacente em frases.
+Normalizar pela mediana de cada gravação preserva forma e remove parte do
+registro; uma referência fixa de falante ajuda a comparar sessões, mas não
+calibra sozinha o alcance tonal completo.
+
+`voiced_prob` do pYIN é uma estimativa de vozeamento por quadro anterior à
+decodificação temporal. Não é probabilidade de F0 correto nem de tom correto.
+No modo YIN, o campo compatível contém periodicidade medida; o relatório
+rotula explicitamente essa diferença. Distâncias entre contornos e escores
+heurísticos não são notas de proficiência nem probabilidades calibradas.
+
+A comparação com `--reference-audio` mede a forma em tempo normalizado,
+diferença de registro mediano e razão de duração. Compare a mesma sílaba/tarefa
+e condições semelhantes. Uma diferença pequena não garante pronúncia correta.
+
+Formantes, intensidade relativa e VOT manual continuam disponíveis. Formantes
+LPC são exploratórios; Praat é opcional. Intensidade em dBFS ou relativa não é
+SPL calibrado. O início automático de voz é um auxílio para VOT, cuja resolução
+depende da janela/quadros e exige inspeção manual.
+
+## API Python
+
+```python
+from acoustic_lab_gui import AnalysisParams, analyze_audio
+from acoustic_lab_gui.audio_io import load_audio
+from acoustic_lab_gui.reporting import analysis_report, write_json
+
+audio = load_audio("minha_silaba.wav")
+params = AnalysisParams(expected_tone=3, trim_silence=False, analyze_formants=False)
+result = analyze_audio(audio.y, audio.sr, params)
+print(result.tone_analysis)
+write_json("relatorio.json", analysis_report(result, source=audio.path, input_warnings=audio.warnings))
+result.timeseries_dataframe().to_csv("quadros.csv", index=False)
 ```
 
-## Execução
+Os arrays internos usam `NaN` para medições indisponíveis. A exportação JSON
+converte esses valores em `null`; o CSV usa campos vazios. O áudio original
+não é normalizado por pico automaticamente, para preservar informações de nível
+e clipping. Guarde uma cópia dos arquivos originais junto com os relatórios.
 
-Na pasta do projeto:
+## Interface gráfica
 
 ```bash
+speech-sound-lab gui
+# Alternativas existentes:
 python -m acoustic_lab_gui
-```
-
-Ou:
-
-```bash
 python run_app.py
 ```
 
-## Fluxo básico de uso
+Grave ou carregue áudio, execute Analyze e inspecione o contorno, o diagnóstico
+e o resultado tonal. A seleção de região vocálica continua servindo aos
+formantes; marcadores de burst/onset servem ao VOT. Este ciclo de melhorias
+prioriza processamento e validação, não redesenho visual.
 
-1. Abra o programa.
-2. Clique em **Record** para gravar ou **Load WAV/Audio** para abrir um arquivo.
-3. Clique em **Analyze**.
-4. Observe:
-   - contorno de F0 no gráfico inferior;
-   - espectrograma no gráfico central;
-   - resumo numérico no painel direito.
-5. Para formantes, ajuste `Vowel start` e `Vowel end` ou marque a região pelo clique no gráfico.
-6. Para VOT, selecione o modo de clique `burst` e clique no início da soltura consonantal; depois selecione `voicing onset` e clique no início do vozeamento. O app calcula `VOT ms`.
-7. Use **Export CSV**, **Export JSON** ou **Save Plot PNG**.
+## Avaliação e testes
 
-## Sugestões para treino de tons
+Prepare um CSV UTF-8 com um arquivo por sílaba:
 
-Para tons isolados, priorize:
-
-- `f0_start_rel_st`
-- `f0_end_rel_st`
-- `f0_delta_start_end_st`
-- `f0_slope_st_per_s`
-- `f0_range_st`
-- gráfico do contorno de F0 relativo
-
-Como o F0 é normalizado em semitons relativos à sua própria mediana, a comparação fica menos dependente de voz masculina/feminina ou de pitch absoluto.
-
-## Sugestões para treino de aspiração
-
-Para pares como `ba/pa`, `da/ta`, `ga/ka`, `ji/qi`, `zhi/chi`, `zi/ci`:
-
-1. Grave uma sílaba isolada.
-2. Analise.
-3. Marque o `burst` no espectrograma/waveform.
-4. Marque o `voicing onset`, ou use **Auto voice onset after burst** como ponto inicial e ajuste manualmente.
-5. Compare o VOT entre a versão aspirada e não aspirada.
-
-## Limitações técnicas importantes
-
-- Microfone comum não mede posição da língua nem fluxo de ar diretamente; ele mede efeitos acústicos.
-- F0 pode errar com ruído, voz muito baixa, creaky voice, fricativas ou trechos não vozeados.
-- Formantes dependem muito da região vocálica escolhida e da configuração `max formant Hz`.
-- VOT totalmente automático é frágil; por isso o app usa marcação manual assistida.
-- Intensidade é relativa ao arquivo, não SPL absoluto calibrado.
-
-## Estrutura
-
-```text
-speech_sound_lab/
-  acoustic_lab_gui/
-    __init__.py
-    __main__.py
-    app.py
-    analysis.py
-    audio_io.py
-    plotting.py
-    utils.py
-  tests/
-    test_analysis_synthetic.py
-  requirements.txt
-  requirements-optional.txt
-  run_app.py
-  README.md
-  pyproject.toml
+```csv
+path,tone,speaker
+gravacoes/ma1_01.wav,1,falante_01
+gravacoes/ma2_02.wav,2,falante_02
 ```
 
-## Teste rápido sem GUI
+Os caminhos relativos partem da pasta do manifesto. Rótulos aceitos na
+avaliação são 1–4; forneça rótulos acústicos adequados à tarefa, revisados por
+especialistas. Não misture exemplos de sandhi com rótulos lexicais sem um
+protocolo separado.
 
 ```bash
-python -m pytest tests
+speech-sound-lab evaluate corpus.csv --skip-formants --json avaliacao.json
+python -m pytest -q
+python -m ruff check .
+python -m build
 ```
 
-O teste cria um som sintético com F0 ascendente e verifica se o analisador extrai um contorno ascendente.
+A avaliação informa matriz de confusão, precisão/recall por tom, resultados por
+falante, cobertura, acurácia geral e acurácia apenas nas decisões aceitas.
+Um arquivo ilegível aparece como erro no relatório e o comando termina com
+código 2. Uma abstenção acústica normal não é falha do processo (código 0).
+
+Há CI configurado para Linux/Windows e Python 3.10, 3.12 e 3.14.
+A existência da matriz não significa que todas as combinações foram executadas
+localmente; consulte o resultado do workflow correspondente ao commit.
+
+## Referências
+
+pYIN combina candidatos de F0 com rastreamento temporal, como descrito por
+[Mauch e Dixon (2014)](https://www.eecs.qmul.ac.uk/~simond/pub/2014/MauchDixon-PYIN-ICASSP2014.pdf).
+As decisões de normalização e limiares deste aplicativo são escolhas de
+engenharia que ainda precisam de validação independente.
+
+Os efeitos do contexto tonal são discutidos por
+[Xu (1994)](https://www.homepages.ucl.ac.uk/~uclyyix/yispapers/tone_perception.pdf);
+a variabilidade de T3 e sua relação com T2 é estudada por
+[Li et al. (2026)](https://www.homepages.ucl.ac.uk/~uclyyix/yispapers/Li_etAl_SP2026_accepted.pdf).

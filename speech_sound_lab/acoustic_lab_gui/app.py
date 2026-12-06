@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+import queue
 import threading
 import time
 import tkinter as tk
@@ -15,7 +15,8 @@ from matplotlib.figure import Figure
 from .analysis import AnalysisParams, AnalysisResult, analyze_audio, estimate_voicing_onset_after_burst
 from .audio_io import AudioBuffer, Recorder, list_input_devices, load_audio, play_audio, save_wav, stop_audio
 from .plotting import Markers, draw_analysis_figure
-from .utils import safe_float, write_json
+from .reporting import analysis_report
+from .utils import write_json
 
 
 class AcousticAnalyzerApp(tk.Tk):
@@ -31,11 +32,13 @@ class AcousticAnalyzerApp(tk.Tk):
         self.markers = Markers()
         self._record_start_time: float | None = None
         self._analyzing = False
+        self._analysis_queue: queue.Queue = queue.Queue()
 
         self._build_variables()
         self._build_ui()
         self._refresh_devices()
         self._redraw()
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ------------------------------------------------------------------ UI
 
@@ -46,7 +49,8 @@ class AcousticAnalyzerApp(tk.Tk):
         self.trim_var = tk.BooleanVar(value=True)
         self.top_db_var = tk.StringVar(value="30")
         self.max_formant_var = tk.StringVar(value="5500")
-        self.pitch_method_var = tk.StringVar(value="yin")
+        self.pitch_method_var = tk.StringVar(value="pyin")
+        self.expected_tone_var = tk.StringVar(value="")
         self.vowel_start_var = tk.StringVar(value="")
         self.vowel_end_var = tk.StringVar(value="")
         self.burst_var = tk.StringVar(value="")
@@ -134,6 +138,9 @@ class AcousticAnalyzerApp(tk.Tk):
         ttk.Label(parent, text="Pitch method:").grid(row=row, column=0, sticky="w")
         ttk.Combobox(parent, textvariable=self.pitch_method_var, values=["yin", "pyin"], state="readonly", width=12).grid(row=row, column=1, sticky="we")
         row += 1
+        ttk.Label(parent, text="Tom esperado (opcional):").grid(row=row, column=0, sticky="w")
+        ttk.Combobox(parent, textvariable=self.expected_tone_var, values=["", "1", "2", "3", "4", "5"], state="readonly", width=12).grid(row=row, column=1, sticky="we")
+        row += 1
 
         ttk.Separator(parent).grid(row=row, column=0, columnspan=2, sticky="we", pady=8)
         row += 1
@@ -206,6 +213,8 @@ class AcousticAnalyzerApp(tk.Tk):
     # ---------------------------------------------------------------- actions
 
     def on_load(self) -> None:
+        if self._analyzing or self.recorder.is_running:
+            return
         path = filedialog.askopenfilename(
             title="Abrir áudio",
             filetypes=[
@@ -219,6 +228,7 @@ class AcousticAnalyzerApp(tk.Tk):
         try:
             self.buffer = load_audio(path)
             self.result = None
+            self.report_text.delete("1.0", tk.END)
             self.markers = Markers()
             self._sync_marker_vars_from_markers()
             self.file_var.set(str(Path(path).name))
@@ -246,7 +256,7 @@ class AcousticAnalyzerApp(tk.Tk):
             messagebox.showerror("Erro ao salvar WAV", str(e))
 
     def on_record(self) -> None:
-        if self.recorder.is_running:
+        if self.recorder.is_running or self._analyzing:
             return
         try:
             sr = int(float(self.sample_rate_var.get()))
@@ -266,6 +276,7 @@ class AcousticAnalyzerApp(tk.Tk):
         try:
             self.buffer = self.recorder.stop(label="recording")
             self.result = None
+            self.report_text.delete("1.0", tk.END)
             self.markers = Markers()
             self._sync_marker_vars_from_markers()
             self.file_var.set("recording.wav não salvo")
@@ -279,6 +290,9 @@ class AcousticAnalyzerApp(tk.Tk):
         if not self.recorder.is_running or self._record_start_time is None:
             return
         elapsed = time.monotonic() - self._record_start_time
+        if elapsed >= self.recorder.max_duration_s:
+            self.on_stop_record()
+            return
         self.duration_var.set(f"{elapsed:.3f} s gravando")
         self.after(200, self._update_recording_duration)
 
@@ -300,26 +314,66 @@ class AcousticAnalyzerApp(tk.Tk):
         if self.buffer is None:
             messagebox.showwarning("Sem áudio", "Grave ou carregue um áudio primeiro.")
             return
-        if self._analyzing:
+        if self._analyzing or self.recorder.is_running:
             return
         self._analyzing = True
         self.status_var.set("Analisando...")
         self.update_idletasks()
         try:
+            if self.result is not None and (
+                bool(self.trim_var.get()) != self.result.params.trim_silence
+                or _required_number(self.top_db_var.get(), "Trim top dB") != self.result.params.trim_top_db
+            ):
+                # Markers were placed on the previous retained-audio axis.
+                # Discard them when that axis changes rather than silently
+                # measuring a different vowel or VOT interval.
+                self.markers = Markers()
+                self._sync_marker_vars_from_markers()
             self._sync_markers_from_vars()
             params = self._params_from_ui()
-            self.result = analyze_audio(self.buffer.y, self.buffer.sr, params=params)
-            self.duration_var.set(f"{self.result.duration_s:.3f} s analisados")
-            self._update_report()
-            self._redraw()
-            self.status_var.set("Análise concluída.")
+            buffer = self.buffer
+            self.result = None  # exports must never use a stale analysis
+            def worker():
+                try:
+                    result = analyze_audio(buffer.y, buffer.sr, params=params)
+                    self._analysis_queue.put((result, None))
+                except Exception as exc:
+                    self._analysis_queue.put((None, exc))
+            threading.Thread(target=worker, daemon=True).start()
+            self.after(100, self._poll_analysis)
         except Exception as e:
             messagebox.showerror("Erro na análise", str(e))
             self.status_var.set("Erro na análise.")
-        finally:
             self._analyzing = False
 
+    def _poll_analysis(self) -> None:
+        try:
+            result, error = self._analysis_queue.get_nowait()
+        except queue.Empty:
+            self.after(100, self._poll_analysis)
+            return
+        self._analyzing = False
+        if error is not None:
+            self.status_var.set("Erro na análise.")
+            messagebox.showerror("Erro na análise", str(error))
+            return
+        self.result = result
+        self.duration_var.set(f"{result.duration_s:.3f} s analisados")
+        self._update_report()
+        self._redraw()
+        self.status_var.set("Análise concluída.")
+
+    def _on_close(self) -> None:
+        try:
+            if self.recorder.is_running:
+                self.recorder.stop()
+            stop_audio()
+        finally:
+            self.destroy()
+
     def on_apply_markers(self) -> None:
+        if self._analyzing:
+            return
         try:
             self._sync_markers_from_vars()
             if self.buffer is not None:
@@ -333,7 +387,11 @@ class AcousticAnalyzerApp(tk.Tk):
         if self.result is None:
             messagebox.showwarning("Sem análise", "Analise um áudio primeiro.")
             return
-        self._sync_markers_from_vars()
+        try:
+            self._sync_markers_from_vars()
+        except ValueError as exc:
+            messagebox.showerror("Erro nos marcadores", str(exc))
+            return
         if self.markers.burst_s is None:
             messagebox.showwarning("Sem burst", "Marque o burst primeiro.")
             return
@@ -372,13 +430,11 @@ class AcousticAnalyzerApp(tk.Tk):
         if not path:
             return
         try:
-            data = {
-                "summary": self.result.summary,
-                "formants": self.result.formants,
-                "markers": self._markers_dict(),
-                "params": self._params_dict(self.result.params),
-                "trim_offset_s": self.result.trim_offset_s,
-            }
+            data = analysis_report(
+                self.result,
+                input_warnings=self.buffer.warnings if self.buffer else [],
+            )
+            data["markers"] = self._markers_dict()
             write_json(path, data)
             self.status_var.set(f"JSON salvo: {Path(path).name}")
         except Exception as e:
@@ -400,7 +456,7 @@ class AcousticAnalyzerApp(tk.Tk):
     # ---------------------------------------------------------------- markers/params
 
     def _on_plot_click(self, event) -> None:
-        if event.xdata is None:
+        if event.xdata is None or self._analyzing or self.result is None:
             return
         mode = self.click_mode_var.get()
         if mode == "none":
@@ -443,17 +499,18 @@ class AcousticAnalyzerApp(tk.Tk):
                 raise ValueError("Vowel end deve ser maior que vowel start.")
 
     def _params_from_ui(self) -> AnalysisParams:
-        fmin = safe_float(self.fmin_var.get(), 60.0) or 60.0
-        fmax = safe_float(self.fmax_var.get(), 500.0) or 500.0
+        fmin = _required_number(self.fmin_var.get(), "F0 min Hz")
+        fmax = _required_number(self.fmax_var.get(), "F0 max Hz")
         if fmax <= fmin:
             raise ValueError("F0 max Hz deve ser maior que F0 min Hz.")
         return AnalysisParams(
             fmin_hz=fmin,
             fmax_hz=fmax,
             trim_silence=bool(self.trim_var.get()),
-            trim_top_db=safe_float(self.top_db_var.get(), 30.0) or 30.0,
-            max_formant_hz=safe_float(self.max_formant_var.get(), 5500.0) or 5500.0,
-            pitch_method=self.pitch_method_var.get().strip().lower() or "yin",
+            trim_top_db=_required_number(self.top_db_var.get(), "Trim top dB"),
+            max_formant_hz=_required_number(self.max_formant_var.get(), "Max formant Hz"),
+            pitch_method=self.pitch_method_var.get().strip().lower() or "pyin",
+            expected_tone=int(self.expected_tone_var.get()) if self.expected_tone_var.get() else None,
             vowel_start_s=self.markers.vowel_start_s,
             vowel_end_s=self.markers.vowel_end_s,
             burst_s=self.markers.burst_s,
@@ -471,6 +528,20 @@ class AcousticAnalyzerApp(tk.Tk):
         if self.result is None:
             return
         lines = []
+        lines.append("TOM — hipótese acústica para sílaba isolada")
+        tone = self.result.tone_analysis
+        lines.append(f"Status: {tone.get('status', '')}; tom compatível: {tone.get('predicted_tone') or 'inconclusivo'}")
+        lines.append(f"Contorno: {tone.get('contour_label') or 'indisponível'}")
+        lines.extend(str(reason) for reason in tone.get("reasons", []))
+        lines.extend(str(warning) for warning in tone.get("warnings", []))
+        if tone.get("feedback"):
+            lines.append(str(tone["feedback"]))
+        lines.append("")
+        if self.buffer and self.buffer.warnings:
+            lines.extend(self.buffer.warnings)
+        lines.append("DIAGNÓSTICOS")
+        lines.extend(self.result.diagnostics.get("warnings", []))
+        lines.append("")
         lines.append("SUMMARY")
         lines.append("=======")
         for key, value in self.result.summary.items():
@@ -510,7 +581,17 @@ def _parse_optional_float(text: str) -> float | None:
         return None
     value = float(txt)
     if not np.isfinite(value):
-        return None
+        raise ValueError("O marcador precisa ser um número finito.")
+    return value
+
+
+def _required_number(text: str, label: str) -> float:
+    try:
+        value = float(text.strip().replace(",", "."))
+    except ValueError as exc:
+        raise ValueError(f"{label}: informe um número válido.") from exc
+    if not np.isfinite(value):
+        raise ValueError(f"{label}: informe um número finito.")
     return value
 
 

@@ -62,8 +62,9 @@ def draw_analysis_figure(fig: Figure, result: AnalysisResult | None, markers: Ma
     ax_spec.set_ylabel("Hz")
 
     # F0 and intensity.
-    valid = np.isfinite(result.f0_rel_st)
-    ax_f0.plot(result.times[valid], result.f0_rel_st[valid], marker="o", markersize=2.0, linewidth=0.8, label="F0 relativo (st)")
+    # NaNs must stay in the plotted sequence: otherwise the line invents a
+    # continuous pitch trajectory across pauses and unvoiced consonants.
+    ax_f0.plot(result.times, result.f0_rel_st, marker="o", markersize=2.0, linewidth=0.8, label="F0 relativo (st)")
     ax_f0.axhline(0, linestyle="--", linewidth=0.8)
     ax_f0.set_title("Contorno de F0 normalizado + intensidade RMS")
     ax_f0.set_xlabel("tempo após corte de silêncio (s)")
