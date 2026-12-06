@@ -16,6 +16,34 @@ class Markers:
     voicing_onset_s: float | None = None
 
 
+def _waveform_display_data(y: np.ndarray, sr: int, max_points: int = 8000) -> tuple[np.ndarray, np.ndarray]:
+    """Bound rendering cost while retaining each bin's extrema and endpoints.
+
+    Samples stay in their original temporal order, including when a maximum
+    precedes a minimum within a bin. This is display-only: no averaging or
+    resampling is applied to the analyzed/recorded waveform.
+    """
+    values = np.asarray(y)
+    if values.ndim != 1:
+        raise ValueError("Waveform display requires a one-dimensional signal.")
+    if isinstance(max_points, bool) or not isinstance(max_points, (int, np.integer)) or max_points < 4:
+        raise ValueError("max_points must be an integer of at least four.")
+    if not np.isfinite(sr) or sr <= 0:
+        raise ValueError("Sample rate must be finite and positive.")
+    if len(values) <= max_points:
+        return np.arange(len(values), dtype=float) / sr, values
+    bin_count = (max_points - 2) // 2
+    edges = np.linspace(0, len(values), bin_count + 1, dtype=np.int64)
+    retained = [0, len(values) - 1]
+    for start, end in zip(edges[:-1], edges[1:]):
+        segment = values[start:end]
+        retained.append(int(start + np.argmin(segment)))
+        retained.append(int(start + np.argmax(segment)))
+    # unique sorts indices, preserving time order and removing duplicate extrema.
+    indices = np.unique(retained)
+    return indices.astype(float) / sr, values[indices]
+
+
 def draw_analysis_figure(fig: Figure, result: AnalysisResult | None, markers: Markers | None = None) -> None:
     """Draw waveform, spectrogram, F0 and intensity into an existing Figure."""
     fig.clear()
@@ -33,14 +61,15 @@ def draw_analysis_figure(fig: Figure, result: AnalysisResult | None, markers: Ma
 
     y = result.y
     sr = result.sr
-    t = np.arange(len(y)) / float(sr)
+    t, displayed_y = _waveform_display_data(y, sr)
 
     # Waveform.
-    ax_wave.plot(t, y, linewidth=0.7)
+    ax_wave.plot(t, displayed_y, linewidth=0.7)
     ax_wave.set_title("Waveform / marcadores manuais")
     ax_wave.set_ylabel("amplitude")
     ax_wave.grid(True, alpha=0.25)
-    ax_wave.set_ylim(-max(1e-6, np.max(np.abs(y))) * 1.1, max(1e-6, np.max(np.abs(y))) * 1.1)
+    displayed_peak = max(1e-6, float(np.max(np.abs(displayed_y))))
+    ax_wave.set_ylim(-displayed_peak * 1.1, displayed_peak * 1.1)
 
     # Spectrogram.
     if result.spectrogram_db.size:
@@ -62,8 +91,9 @@ def draw_analysis_figure(fig: Figure, result: AnalysisResult | None, markers: Ma
     ax_spec.set_ylabel("Hz")
 
     # F0 and intensity.
-    valid = np.isfinite(result.f0_rel_st)
-    ax_f0.plot(result.times[valid], result.f0_rel_st[valid], marker="o", markersize=2.0, linewidth=0.8, label="F0 relativo (st)")
+    # NaNs must stay in the plotted sequence: otherwise the line invents a
+    # continuous pitch trajectory across pauses and unvoiced consonants.
+    ax_f0.plot(result.times, result.f0_rel_st, marker="o", markersize=2.0, linewidth=0.8, label="F0 relativo (st)")
     ax_f0.axhline(0, linestyle="--", linewidth=0.8)
     ax_f0.set_title("Contorno de F0 normalizado + intensidade RMS")
     ax_f0.set_xlabel("tempo após corte de silêncio (s)")

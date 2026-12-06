@@ -1,7 +1,2 @@
-numpy>=1.23
-scipy>=1.10
-pandas>=1.5
-matplotlib>=3.7
-librosa>=0.10
-soundfile>=0.12
-sounddevice>=0.4
+# Run from speech_sound_lab/. Includes the existing desktop GUI.
+-e .[gui]
