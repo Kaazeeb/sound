@@ -38,6 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--json", default="-", metavar="PATH")
     _analysis_options(evaluate, evaluation=True)
     sub.add_parser("gui", help="Open the desktop application (requires the gui extra).")
+    live = sub.add_parser("live", help="Open the real-time microphone F0 monitor (requires the gui extra).")
+    live.add_argument("--device", type=int, help="PortAudio input device index; default uses the system input.")
+    live.add_argument("--fmin", type=float, default=60.0, help="Lowest expected F0 in Hz (default: 60).")
+    live.add_argument("--fmax", type=float, default=500.0, help="Highest expected F0 in Hz (default: 500).")
     return parser
 
 
@@ -92,6 +96,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "gui":
         return gui_main()
+    if args.command == "live":
+        return _open_live_window(args)
     try:
         params = _params(args)
         if args.command == "analyze":
@@ -140,6 +146,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"Analysis failed: {exc}", file=sys.stderr)
         return 2
+
+
+def _open_live_window(args: argparse.Namespace) -> int:
+    """Open the standalone monitor without activating the microphone."""
+    root = None
+    try:
+        import tkinter as tk
+        from .live_view import LivePitchWindow
+        from .realtime import LivePitchConfig
+
+        delay = max(.05, 1.5 / args.fmin) if args.fmin > 0 else .05
+        context = max(.25, 3 / args.fmin + delay + .01) if args.fmin > 0 else .25
+        LivePitchConfig(fmin_hz=args.fmin, fmax_hz=args.fmax,
+                        commit_delay_s=delay, context_s=context).validate()
+        root = tk.Tk()
+        root.withdraw()
+        LivePitchWindow(root, device=args.device, fmin_hz=args.fmin, fmax_hz=args.fmax,
+                        on_closed=root.destroy)
+        root.mainloop()
+        return 0
+    except Exception as exc:
+        print(f"Live monitor unavailable: {exc}", file=sys.stderr)
+        if isinstance(exc, ImportError):
+            print("Install GUI dependencies with: python -m pip install '.[gui]'", file=sys.stderr)
+        return 2
+    finally:
+        if root is not None:
+            try:
+                root.destroy()
+            except tk.TclError:
+                pass
 
 
 if __name__ == "__main__":

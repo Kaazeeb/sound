@@ -1,6 +1,6 @@
 """Speech Sound Lab; importing the package does not initialize audio hardware."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["AnalysisParams", "AnalysisResult", "analyze_audio", "__version__"]
 
 

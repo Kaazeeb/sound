@@ -1,9 +1,12 @@
-# Speech Sound Lab 0.2
+# Speech Sound Lab 0.3
 
 Análise acústica local de fala, com foco no contorno de frequência fundamental
 (F0) e no estudo dos tons do mandarim. Inclui API Python, linha de comando,
 comparação com uma gravação de referência e a interface gráfica existente.
 O estimador padrão de F0 é Praat; pYIN e YIN permanecem disponíveis.
+
+A versão 0.3 adiciona uma janela de **frequência em tempo real**, com microfone,
+F0 em Hz, nível de entrada e gráfico contínuo dos últimos oito segundos.
 
 **O resultado tonal é uma hipótese acústica conservadora para uma sílaba
 isolada.** O aplicativo pode se abster. Ele não reconhece palavras, não verifica
@@ -31,6 +34,23 @@ continua aceito por compatibilidade com comandos antigos.
 `pip install -r requirements.txt` continua instalando o aplicativo com GUI.
 Tkinter deve estar disponível na instalação do Python para a interface.
 Em alguns sistemas Linux, instale também Tk e PortAudio pelo gerenciador do sistema.
+
+## Frequência em tempo real
+
+Na interface, clique **Frequência em tempo real…**, escolha o microfone e
+clique **Iniciar**. A janela abre parada; **Parar** ou fechar a janela encerra
+a captura. Se o aplicativo estava aberto durante a atualização, reabra-o.
+Também é possível abrir só o monitor:
+
+```bash
+speech-sound-lab live
+speech-sound-lab live --fmin 75 --fmax 650
+```
+
+O monitor mede a frequência fundamental da voz, com lacunas em trechos sem
+vozeamento confiável. A medição é local, não salva uma gravação e não classifica
+tons em tempo real. Existe atraso de captura, análise e desenho do gráfico.
+Consulte [uso e funcionamento do monitor](docs/LIVE_PITCH.md).
 
 ## Análise sem GUI
 

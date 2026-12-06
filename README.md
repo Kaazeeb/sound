@@ -5,6 +5,9 @@ Praat é o estimador padrão de F0, com pYIN e YIN disponíveis para comparaçã
 As decisões tonais são hipóteses de forma para sílabas isoladas, com abstenção
 explícita; ainda não constituem avaliação validada de pronúncia.
 
+A versão 0.3 inclui um [monitor de F0 em tempo real](speech_sound_lab/docs/LIVE_PITCH.md)
+em janela separada, com captura local do microfone e histórico visual contínuo.
+
 O núcleo técnico, a interface existente, a linha de comando e os testes estão em
 [`speech_sound_lab/`](speech_sound_lab/README.md).
 

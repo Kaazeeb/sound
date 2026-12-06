@@ -12,6 +12,7 @@ import numpy as np
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 
+from . import __version__
 from .analysis import AnalysisParams, AnalysisResult, analyze_audio, estimate_voicing_onset_after_burst
 from .audio_io import AudioBuffer, Recorder, list_input_devices, load_audio, play_audio, save_wav, stop_audio
 from .plotting import Markers, draw_analysis_figure
@@ -22,7 +23,7 @@ from .utils import write_json
 class AcousticAnalyzerApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("Speech Sound Lab GUI")
+        self.title(f"Speech Sound Lab {__version__}")
         self.geometry("1280x850")
         self.minsize(1050, 700)
 
@@ -34,6 +35,7 @@ class AcousticAnalyzerApp(tk.Tk):
         self._analyzing = False
         self._analysis_queue: queue.Queue = queue.Queue()
         self._marker_axis: tuple[bool, float] | None = None
+        self._live_window = None
 
         self._build_variables()
         self._build_ui()
@@ -116,6 +118,8 @@ class AcousticAnalyzerApp(tk.Tk):
         self.device_combo.grid(row=row, column=1, sticky="we")
         row += 1
         ttk.Button(parent, text="Refresh devices", command=self._refresh_devices).grid(row=row, column=0, columnspan=2, sticky="we", pady=(2, 8))
+        row += 1
+        ttk.Button(parent, text="Frequência em tempo real…", command=self.on_live_pitch).grid(row=row, column=0, columnspan=2, sticky="we", pady=(0, 8))
         row += 1
 
         ttk.Separator(parent).grid(row=row, column=0, columnspan=2, sticky="we", pady=8)
@@ -213,6 +217,41 @@ class AcousticAnalyzerApp(tk.Tk):
 
     # ---------------------------------------------------------------- actions
 
+    def _live_is_busy(self) -> bool:
+        window = getattr(self, "_live_window", None)
+        return bool(window is not None and window.is_busy)
+
+    def _can_start_live(self) -> bool:
+        if self.recorder.is_running or self._analyzing:
+            messagebox.showinfo("Áudio em uso", "Finalize a gravação ou análise atual antes de iniciar o monitor em tempo real.")
+            return False
+        stop_audio()
+        return True
+
+    def on_live_pitch(self) -> None:
+        if self._live_window is not None and self._live_window.winfo_exists():
+            self._live_window.deiconify()
+            self._live_window.lift()
+            self._live_window.focus_set()
+            return
+        if self._live_is_busy():
+            messagebox.showinfo("Encerrando captura", "Aguarde a liberação do microfone antes de reabrir o monitor.")
+            return
+        try:
+            from .live_view import LivePitchWindow
+
+            self._live_window = LivePitchWindow(
+                self, device=self._device_map.get(self.device_var.get()),
+                fmin_hz=_required_number(self.fmin_var.get(), "F0 min Hz"),
+                fmax_hz=_required_number(self.fmax_var.get(), "F0 max Hz"),
+                can_start=self._can_start_live,
+                # Retain the closed view until its asynchronous stream cleanup
+                # finishes, so another capture cannot race the old driver.
+                on_closed=lambda: self.status_var.set("Monitor em tempo real encerrado."),
+            )
+        except Exception as exc:
+            messagebox.showerror("Erro ao abrir monitor", str(exc))
+
     def on_load(self) -> None:
         if self._analyzing or self.recorder.is_running:
             return
@@ -259,6 +298,9 @@ class AcousticAnalyzerApp(tk.Tk):
 
     def on_record(self) -> None:
         if self.recorder.is_running or self._analyzing:
+            return
+        if self._live_is_busy():
+            messagebox.showinfo("Monitor ativo", "Clique Parar no monitor em tempo real antes de iniciar uma gravação.")
             return
         try:
             sr = int(float(self.sample_rate_var.get()))
@@ -319,6 +361,9 @@ class AcousticAnalyzerApp(tk.Tk):
             return
         if self._analyzing or self.recorder.is_running:
             return
+        if self._live_is_busy():
+            messagebox.showinfo("Monitor ativo", "Clique Parar no monitor em tempo real antes de analisar o arquivo.")
+            return
         self._analyzing = True
         self.status_var.set("Analisando...")
         self.update_idletasks()
@@ -369,6 +414,8 @@ class AcousticAnalyzerApp(tk.Tk):
 
     def _on_close(self) -> None:
         try:
+            if self._live_window is not None:
+                self._live_window.close()
             if self.recorder.is_running:
                 self.recorder.stop()
             stop_audio()

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 import soundfile as sf
 
 from acoustic_lab_gui import AnalysisParams
@@ -98,6 +99,16 @@ def test_praat_choice_is_available_to_analysis_and_evaluation():
     assert analysis.pitch_method == evaluation.pitch_method == "praat"
     assert parser.parse_args(["analyze", "voice.wav"]).pitch_method == "praat"
     assert parser.parse_args(["evaluate", "data.csv"]).pitch_method == "praat"
+
+
+def test_live_command_routes_without_loading_analysis_or_starting_a_microphone(monkeypatch):
+    from acoustic_lab_gui import cli
+
+    received = []
+    monkeypatch.setattr(cli, "_open_live_window", lambda args: received.append(args) or 0)
+    monkeypatch.setattr(cli, "_params", lambda args: pytest.fail("Live must not enter the file-analysis path"))
+    assert main(["live", "--device", "3", "--fmin", "75", "--fmax", "650"]) == 0
+    assert (received[0].device, received[0].fmin, received[0].fmax) == (3, 75, 650)
 
 
 def test_report_identifies_native_praat_separately_from_python_wrapper():

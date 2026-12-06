@@ -51,3 +51,27 @@ def test_equal_endpoints_do_not_describe_a_dipping_tone_as_flat():
     hints = _interpretation_hints({"f0_delta_start_end_st": 0, "f0_range_st": 8})
     assert not any("plano" in hint for hint in hints)
     assert any("meio do contorno" in hint for hint in hints)
+
+
+def test_stopping_live_capture_still_owns_microphone(monkeypatch):
+    from acoustic_lab_gui import app
+
+    notices = []
+    monkeypatch.setattr(app.messagebox, "showinfo", lambda *args: notices.append(args))
+    state = SimpleNamespace(
+        _live_window=SimpleNamespace(is_busy=True, is_running=False),
+        recorder=SimpleNamespace(is_running=False), _analyzing=False,
+    )
+    state._live_is_busy = lambda: AcousticAnalyzerApp._live_is_busy(state)
+    AcousticAnalyzerApp.on_record(state)
+    assert notices, "A second recorder must not race asynchronous microphone release"
+
+
+def test_live_window_button_reuses_existing_window():
+    calls = []
+    window = SimpleNamespace(winfo_exists=lambda: True,
+                             deiconify=lambda: calls.append("show"),
+                             lift=lambda: calls.append("raise"),
+                             focus_set=lambda: calls.append("focus"))
+    AcousticAnalyzerApp.on_live_pitch(SimpleNamespace(_live_window=window))
+    assert calls == ["show", "raise", "focus"]
