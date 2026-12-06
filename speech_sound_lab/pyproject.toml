@@ -15,11 +15,13 @@ dependencies = [
   "pandas>=1.5,<4",
   "librosa>=0.11,<1.1",
   "soundfile>=0.12,<1",
+  "praat-parselmouth>=0.4.6,<1",
 ]
 
 [project.optional-dependencies]
 gui = ["matplotlib>=3.7,<4", "sounddevice>=0.4,<1"]
-praat = ["praat-parselmouth>=0.4,<1"]
+# Backward-compatible extra; Praat is now installed with the core package.
+praat = ["praat-parselmouth>=0.4.6,<1"]
 dev = ["pytest>=7,<10", "build>=1,<2", "ruff>=0.9,<1"]
 
 [project.scripts]

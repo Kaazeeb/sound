@@ -54,6 +54,13 @@ O comando `evaluate` atual mede classificação tonal, **não** essas métricas
 de F0; não afirmar que uma avaliação por rótulos de tons valida o pitch em cada
 quadro. Essa etapa requer referências temporais que não vêm com o repositório.
 
+Há três backends explícitos: `pyin`, `yin` e `praat`. Seus escores de vozeamento
+têm semânticas diferentes e não devem ser comparados como probabilidades de
+acerto. Praat também pode retornar centros de quadros diferentes. Para medir
+acordo entre métodos, alinhar por tempo real dentro de tolerância declarada,
+informar cobertura de cada método e não interpolar lacunas longas. Um estimador
+independente continua sendo uma comparação, não uma referência de verdade.
+
 ## Executar avaliação tonal
 
 ```bash

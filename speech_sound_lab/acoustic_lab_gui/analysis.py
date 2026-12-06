@@ -22,7 +22,7 @@ class AnalysisParams:
     trim_silence: bool = True
     trim_top_db: float = 30.0
     max_formant_hz: float = 5500.0
-    pitch_method: str = "pyin"
+    pitch_method: str = "praat"
     analysis_sample_rate: int = 16000
     # Frame-local pYIN evidence is pitch/window dependent, not the posterior of
     # its decoded path. Reject the no-trough floor, then combine path + energy
@@ -60,8 +60,8 @@ class AnalysisParams:
             raise ValueError("pitch range must satisfy 20 <= fmin_hz < fmax_hz < analysis Nyquist frequency")
         if not 64 <= self.frame_length <= 16384 or not 1 <= self.hop_length <= self.frame_length // 2:
             raise ValueError("frame_length must be 64..16384 and hop_length at most half the frame")
-        if not isinstance(self.pitch_method, str) or self.pitch_method not in {"yin", "pyin"}:
-            raise ValueError("pitch_method must be 'yin' or 'pyin'")
+        if not isinstance(self.pitch_method, str) or self.pitch_method not in {"yin", "pyin", "praat"}:
+            raise ValueError("pitch_method must be 'yin', 'pyin' or 'praat'")
         if not isinstance(self.trim_silence, (bool, np.bool_)) or not isinstance(self.analyze_formants, (bool, np.bool_)):
             raise ValueError("trim_silence and analyze_formants must be boolean")
         if not 0 <= self.min_voiced_prob <= 1 or not 0 <= self.min_periodicity <= 1:
@@ -187,47 +187,65 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
     # Maintain frame/hop durations even when the input rate is below 16 kHz.
     frame_length = max(64, round(params.frame_length * analysis_sr / params.analysis_sample_rate))
     min_frame = int(np.ceil(3 * analysis_sr / params.fmin_hz))
-    if frame_length < min_frame:
+    if frame_length < min_frame and params.pitch_method != "praat":
         frame_length = min_frame
         warnings.append("Pitch frame enlarged to include at least three periods at fmin_hz.")
     frame_length += frame_length % 2
     hop_length = max(1, round(params.hop_length * analysis_sr / params.analysis_sample_rate))
-    rms = librosa.feature.rms(y=pitch_y, frame_length=frame_length,
-                             hop_length=hop_length, center=True, pad_mode="constant", dtype=np.float64)[0]
-    rms_db = _relative_db(rms)
-    rms_dbfs = 20 * np.log10(np.maximum(rms.astype(float), 1e-12))
-    energy_gate = (rms_dbfs >= params.min_rms_dbfs) & (rms_db >= -params.voicing_top_db)
-    n = len(rms)
-    f0 = np.full(n, np.nan)
-    voiced_flag = np.zeros(n, dtype=bool)
-    voiced_prob = np.zeros(n)
-    periodicity = np.zeros(n)
-    too_short = len(pitch_y) < min_frame
-    if too_short:
-        warnings.append("Audio too short for three periods at fmin_hz; pitch withheld.")
-    elif energy_gate.any():
-        options = dict(sr=analysis_sr, fmin=params.fmin_hz, fmax=params.fmax_hz,
-                       frame_length=frame_length, hop_length=hop_length, center=True, pad_mode="constant")
-        if params.pitch_method == "pyin":
-            f0, voiced_flag, voiced_prob = librosa.pyin(pitch_y, **options)
-            voiced_prob = np.nan_to_num(voiced_prob, nan=0.0)
-        else:
-            f0 = librosa.yin(pitch_y, **options)
-            voiced_flag = np.isfinite(f0)
-        if not (len(f0) == len(voiced_flag) == len(voiced_prob) == n):
-            raise RuntimeError("Pitch backend returned an inconsistent frame grid")
-        periodicity = _pitch_periodicity(pitch_y, f0, analysis_sr, frame_length, hop_length)
-        if params.pitch_method == "yin":
-            # Compatibility field, explicitly labeled in diagnostics: this is
-            # measured periodicity, never a calibrated voicing probability.
-            voiced_prob = periodicity.copy()
-            voiced_flag &= _pitch_has_period_peak(pitch_y, f0, periodicity, analysis_sr, frame_length, hop_length)
-        voiced_flag &= energy_gate & (periodicity >= params.min_periodicity)
-        if params.pitch_method == "pyin":
-            voiced_flag &= voiced_prob >= params.min_voiced_prob
-        voiced_flag &= np.isfinite(f0) & (f0 >= params.fmin_hz) & (f0 <= params.fmax_hz)
+    native_metadata: dict[str, Any] = {}
+    if params.pitch_method == "praat":
+        times, f0, voiced_flag, voiced_prob, native_metadata = _praat_pitch(
+            pitch_y, analysis_sr, params.fmin_hz, params.fmax_hz, hop_length / analysis_sr)
+        # Praat uses complete analysis windows and returns its own centered time
+        # grid. Measure RMS on that grid; never interpolate or pad F0 to ours.
+        rms = _rms_at_times(pitch_y, times, analysis_sr, frame_length)
+        rms_db = _relative_db(rms)
+        rms_dbfs = 20 * np.log10(np.maximum(rms, 1e-12))
+        energy_gate = (rms_dbfs >= params.min_rms_dbfs) & (rms_db >= -params.voicing_top_db)
+        voiced_flag &= energy_gate & np.isfinite(f0) & (f0 >= params.fmin_hz) & (f0 <= params.fmax_hz)
         f0 = np.where(voiced_flag, f0, np.nan)
-    times = np.arange(n, dtype=float) * hop_length / analysis_sr
+        # Selected-candidate strength already includes Praat's window correction.
+        # Do not impose the unrelated raw-correlation or pYIN probability gates.
+        periodicity = voiced_prob.copy()
+        if not len(times):
+            warnings.append("Audio too short for a complete Praat analysis window; pitch withheld.")
+    else:
+        rms = librosa.feature.rms(y=pitch_y, frame_length=frame_length,
+                                 hop_length=hop_length, center=True, pad_mode="constant", dtype=np.float64)[0]
+        rms_db = _relative_db(rms)
+        rms_dbfs = 20 * np.log10(np.maximum(rms.astype(float), 1e-12))
+        energy_gate = (rms_dbfs >= params.min_rms_dbfs) & (rms_db >= -params.voicing_top_db)
+        n = len(rms)
+        f0 = np.full(n, np.nan)
+        voiced_flag = np.zeros(n, dtype=bool)
+        voiced_prob = np.zeros(n)
+        periodicity = np.zeros(n)
+        too_short = len(pitch_y) < min_frame
+        if too_short:
+            warnings.append("Audio too short for three periods at fmin_hz; pitch withheld.")
+        elif energy_gate.any():
+            options = dict(sr=analysis_sr, fmin=params.fmin_hz, fmax=params.fmax_hz,
+                           frame_length=frame_length, hop_length=hop_length, center=True, pad_mode="constant")
+            if params.pitch_method == "pyin":
+                f0, voiced_flag, voiced_prob = librosa.pyin(pitch_y, **options)
+                voiced_prob = np.nan_to_num(voiced_prob, nan=0.0)
+            else:
+                f0 = librosa.yin(pitch_y, **options)
+                voiced_flag = np.isfinite(f0)
+            if not (len(f0) == len(voiced_flag) == len(voiced_prob) == n):
+                raise RuntimeError("Pitch backend returned an inconsistent frame grid")
+            periodicity = _pitch_periodicity(pitch_y, f0, analysis_sr, frame_length, hop_length)
+            if params.pitch_method == "yin":
+                # Compatibility field, explicitly labeled in diagnostics: this is
+                # measured periodicity, never a calibrated voicing probability.
+                voiced_prob = periodicity.copy()
+                voiced_flag &= _pitch_has_period_peak(pitch_y, f0, periodicity, analysis_sr, frame_length, hop_length)
+            voiced_flag &= energy_gate & (periodicity >= params.min_periodicity)
+            if params.pitch_method == "pyin":
+                voiced_flag &= voiced_prob >= params.min_voiced_prob
+            voiced_flag &= np.isfinite(f0) & (f0 >= params.fmin_hz) & (f0 <= params.fmax_hz)
+            f0 = np.where(voiced_flag, f0, np.nan)
+        times = np.arange(n, dtype=float) * hop_length / analysis_sr
     # A centered estimator may include a frame exactly at EOF. Keep all arrays
     # on the same measured time grid, excluding resampling round-up beyond EOF.
     keep = times <= duration_s + 1e-10
@@ -272,7 +290,7 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
     tone_analysis = classify_tone(times[selected], f0[selected], voiced_prob[selected],
                                  expected_tone=params.expected_tone, reference_hz=params.reference_hz)
     if clipping >= 0.1:
-        warnings.append("Input clipping detected; record again at a lower microphone gain.")
+        warnings.append("Samples near digital full scale; possible clipping. Inspect the waveform or lower the recording gain.")
     if not np.any(voiced_flag):
         warnings.append("No reliable voiced frames; no tone decision is supported.")
     valid_pairs = np.isfinite(f0[:-1]) & np.isfinite(f0[1:])
@@ -287,13 +305,21 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
         "warnings": warnings,
         "analysis_sample_rate_hz": analysis_sr,
         "effective_frame_length": frame_length,
+        "rms_frame_length": frame_length,
+        "effective_pitch_frame_length": round(3 * analysis_sr / params.fmin_hz) if params.pitch_method == "praat" else frame_length,
         "effective_hop_length": hop_length,
-        "frame_duration_s": frame_length / analysis_sr,
+        "frame_duration_s": 3 / params.fmin_hz if params.pitch_method == "praat" else frame_length / analysis_sr,
+        "pitch_window_duration_s": 3 / params.fmin_hz if params.pitch_method == "praat" else frame_length / analysis_sr,
+        "rms_window_duration_s": frame_length / analysis_sr,
+        "frame_length_applies_to": "rms_only" if params.pitch_method == "praat" else "pitch_and_rms",
+        "pitch_grid_first_time_s": float(times[0]) if len(times) else None,
         "frame_step_s": hop_length / analysis_sr,
         "spectrogram_sample_rate_hz": spec_sr,
         "spectrogram_hop_length": spec_hop,
         "spectrogram_n_fft": n_fft,
-        "probability_kind": "pyin_frame_voicing_probability" if params.pitch_method == "pyin" else "normalized_autocorrelation_not_probability",
+        "probability_kind": {"pyin": "pyin_frame_voicing_probability", "yin": "normalized_autocorrelation_not_probability", "praat": "praat_autocorrelation_strength_not_probability"}[params.pitch_method],
+        "periodicity_kind": "praat_window_corrected_autocorrelation" if params.pitch_method == "praat" else "normalized_raw_autocorrelation",
+        "pitch_backend": "praat_raw_autocorrelation" if params.pitch_method == "praat" else "librosa." + params.pitch_method,
         "yin_period_peak_gate": params.pitch_method == "yin",
         "time_coordinates": "seconds relative to retained audio; source time = time_s + trim_offset_s",
         "source_duration_s": len(original_y) / sr,
@@ -304,6 +330,7 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
         "tone_region_start_s": params.tone_start_s,
         "tone_region_end_s": params.tone_end_s,
     }
+    diagnostics.update(native_metadata)
     summary.update({"tone_status": tone_analysis.get("status"),
                     "tone_predicted": tone_analysis.get("predicted_tone"),
                     "tone_candidate": tone_analysis.get("candidate_tone"),
@@ -319,6 +346,52 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
                           spectrogram_times=spec_times, spectrogram_freqs=spec_freqs,
                           formants=formants, summary=summary, tone_analysis=tone_analysis,
                           diagnostics=diagnostics, periodicity=periodicity, rms_dbfs=rms_dbfs)
+
+
+def _praat_pitch(y: np.ndarray, sr: int, fmin: float, fmax: float, step: float):
+    """Native window-corrected raw autocorrelation with temporal path decoding.
+
+    Parselmouth 0.4.x embeds Praat 6.1.38. This is explicitly the raw AC method,
+    not the newer filtered-autocorrelation method of recent standalone Praat.
+    """
+    try:
+        import parselmouth
+    except (ImportError, OSError) as error:
+        raise RuntimeError("The praat pitch backend requires praat-parselmouth. Install it with 'python -m pip install praat-parselmouth'.") from error
+    settings = dict(time_step=step, pitch_floor=fmin, pitch_ceiling=fmax,
+                    max_number_of_candidates=15, very_accurate=False,
+                    silence_threshold=0.03, voicing_threshold=0.45,
+                    octave_cost=0.01, octave_jump_cost=0.35,
+                    voiced_unvoiced_cost=0.14)
+    metadata = {"praat_version": parselmouth.PRAAT_VERSION,
+                "parselmouth_version": parselmouth.__version__,
+                "praat_method": "Sound.to_pitch_ac (raw autocorrelation)",
+                "praat_settings": settings}
+    if len(y) / sr <= 3 / fmin:
+        return np.empty(0), np.empty(0), np.empty(0, dtype=bool), np.empty(0), metadata
+    sound = parselmouth.Sound(y, sampling_frequency=sr)
+    pitch = sound.to_pitch_ac(**settings)
+    times = np.asarray(pitch.xs(), dtype=float).copy()
+    f0 = np.asarray(pitch.selected_array["frequency"], dtype=float).copy()
+    strength = np.clip(np.asarray(pitch.selected_array["strength"], dtype=float), 0, 1).copy()
+    voiced = np.isfinite(f0) & (f0 > 0)
+    return times, np.where(voiced, f0, np.nan), voiced, strength, metadata
+
+
+def _rms_at_times(y: np.ndarray, times: np.ndarray, sr: int, frame_length: int) -> np.ndarray:
+    """RMS centered on native Praat frame times, with zero padding at edges.
+
+    Praat's first signal sample is centered at 0.5/sr. Boundaries are rounded to
+    the nearest sample, so no artificial F0 samples or time shifts are created.
+    """
+    if not len(times):
+        return np.empty(0)
+    centers = np.rint(times * sr - 0.5).astype(np.int64)
+    starts = centers - frame_length // 2
+    ends = starts + frame_length
+    energy = np.concatenate(([0.0], np.cumsum(np.asarray(y, dtype=float) ** 2)))
+    sums = energy[np.clip(ends, 0, len(y))] - energy[np.clip(starts, 0, len(y))]
+    return np.sqrt(np.maximum(sums / frame_length, 0.0))
 
 
 def _pitch_periodicity(y: np.ndarray, f0: np.ndarray, sr: int, frame_length: int, hop_length: int) -> np.ndarray:

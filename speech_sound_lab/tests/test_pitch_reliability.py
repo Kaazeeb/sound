@@ -115,11 +115,11 @@ def test_pitch_backend_error_is_not_swallowed(monkeypatch):
         raise RuntimeError("backend failure")
     monkeypatch.setattr(librosa, "pyin", broken)
     with pytest.raises(RuntimeError, match="backend failure"):
-        analyze(signal())
+        analyze(signal(), pitch_method="pyin")
 
 
 def test_actual_confidence_is_exported_and_labeled():
-    pyin = analyze(signal())
+    pyin = analyze(signal(), pitch_method="pyin")
     yin = analyze(signal(), pitch_method="yin")
     assert pyin.diagnostics["probability_kind"] == "pyin_frame_voicing_probability"
     assert yin.diagnostics["probability_kind"] == "normalized_autocorrelation_not_probability"
@@ -210,7 +210,7 @@ def test_source_sample_budget_counts_channels_before_conversion():
 
 @pytest.mark.parametrize("method", ["yin", "pyin"])
 @pytest.mark.parametrize("frequency", [15, 30])
-def test_out_of_range_pure_sinusoid_is_not_relabelled_as_in_range_pitch(method, frequency):
+def test_slow_subrange_sinusoid_does_not_look_voiced_at_short_lags(method, frequency):
     t = np.arange(9600) / 16000
     result = analyze(0.25 * np.sin(2 * np.pi * frequency * t), pitch_method=method)
     assert np.mean(result.voiced_flag) < 0.1

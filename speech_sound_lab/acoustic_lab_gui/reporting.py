@@ -65,6 +65,16 @@ def runtime_versions() -> dict[str, str | None]:
             out[package] = version(package)
         except PackageNotFoundError:
             out[package] = None
+    # Parselmouth's own release and the bundled Praat engine have independent
+    # versions. Native pitch/formant reproducibility needs both, with no GUI.
+    try:
+        import parselmouth
+    except (ImportError, OSError):
+        out["praat_native"] = None
+        out["praat_native_release_date"] = None
+    else:
+        out["praat_native"] = str(parselmouth.PRAAT_VERSION)
+        out["praat_native_release_date"] = str(parselmouth.PRAAT_VERSION_DATE)
     return out
 
 

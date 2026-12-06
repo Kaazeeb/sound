@@ -12,8 +12,8 @@ implementava identificação tonal.
 
 | Problema original | Consequência | Tratamento |
 |---|---|---|
-| YIN com filtro apenas de energia | Ruído/fricativas podiam parecer voz com pitch válido | pYIN padrão e filtros explícitos de periodicidade/energia |
-| “Probabilidade” fixa de 0,80 | Aparência de confiança sem evidência | Estimativa real do pYIN ou periodicidade YIN, com semântica declarada |
+| YIN com filtro apenas de energia | Ruído/fricativas podiam parecer voz com pitch válido | Praat padrão com vozeamento nativo; pYIN/YIN alternativos com filtros de periodicidade/energia |
+| “Probabilidade” fixa de 0,80 | Aparência de confiança sem evidência | Evidência de vozeamento pYIN, periodicidade YIN ou força de autocorrelação Praat, com semântica declarada |
 | `except Exception` em toda extração de pitch | Erros de configuração/backend pareciam ausência de voz | Validação e propagação dos erros |
 | Janelas em amostras da taxa original | Comportamento diferente entre 16 e 48 kHz | Análise em taxa controlada e dimensões temporais consistentes |
 | Redução de janela para sinais curtos | Poucos períodos para estimar F0 grave | Mínimo de três períodos e abstenção em áudio curto demais |
@@ -48,13 +48,29 @@ contagem de amostras, antes de trim/DC/reamostragem. Assim, gravações ainda n�
 salvas também têm identificação reproduzível. O hash do arquivo, quando existe,
 permanece separado: formatos/cabeçalhos distintos podem conter as mesmas amostras.
 
-A escolha de pYIN é pragmática: o projeto já dependia de librosa, a API oferece
-vozeamento e rastreamento temporal e dispensa modelos externos. Ela não
-significa superioridade demonstrada a Praat, REAPER, CREPE ou outros métodos em
-mandarim. Essa comparação exige um corpus com F0 de referência. O
+A versão final usa Praat por padrão. Na bateria de 36 contornos sintéticos
+rápidos, ele reteve todos os quadros interiores avaliados sem ausências ou erro
+acima de 50 cents (excluindo 40 ms de cada borda). No ensaio de 35 segmentos
+reais curtos, o número de decisões de forma subiu de quatro com pYIN para 13
+com Praat; 22 continuaram inconclusivos. Esses dados justificam a escolha
+prática, mas não demonstram acurácia lexical nem superioridade em todas as
+condições. A amostra real contém uma única voz, T3 parcial e tom neutro;
+validação independente exige um corpus com F0 e tons revisados.
+
+O backend `pitch_method="praat"` usa
+`Sound.to_pitch_ac` do Parselmouth, decisão nativa de vozeamento e tempos nativos
+dos quadros. A força do candidato de autocorrelação é identificada como força,
+nunca probabilidade. A instalação principal inclui Parselmouth, e os relatórios
+registram separadamente sua versão e a versão do Praat incorporado. Esse caminho
+permite investigar divergências de cobertura em sílabas curtas e rápidas sem
+alterar limiares do classificador para ajustar rótulos de um conjunto de teste.
+
+O
 [manual do Praat](https://www.fon.hum.uva.nl/praat/manual/how_to_choose_a_pitch_analysis_method.html)
-recomenda autocorrelação filtrada para intonação; é uma referência útil para
-inspeção independente, não um backend de pitch implementado nesta versão.
+recomenda autocorrelação filtrada para intonação. O backend aqui implementado é
+a autocorrelação convencional disponível no motor incorporado do Parselmouth,
+não essa variante filtrada mais recente. A [API do Parselmouth](https://parselmouth.readthedocs.io/en/stable/api_reference.html)
+documenta tanto `to_pitch_ac` quanto a identificação da versão nativa.
 
 ## Interpretação e limites
 
@@ -81,7 +97,7 @@ ou inteligibilidade e não produz nota global de pronúncia.
 
 ## Formantes, VOT e manutenção
 
-Formantes são secundários neste escopo. Praat/Parselmouth continua opcional; o
+Formantes são secundários neste escopo. Praat/Parselmouth está incluído; o
 fallback LPC é explicitamente exploratório. Não há validação de F1/F2/F3 em
 corpus anotado. VOT automático continua auxiliar, com resolução limitada pela
 análise por quadros; a medida final exige inspeção manual.

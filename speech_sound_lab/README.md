@@ -3,6 +3,7 @@
 Análise acústica local de fala, com foco no contorno de frequência fundamental
 (F0) e no estudo dos tons do mandarim. Inclui API Python, linha de comando,
 comparação com uma gravação de referência e a interface gráfica existente.
+O estimador padrão de F0 é Praat; pYIN e YIN permanecem disponíveis.
 
 **O resultado tonal é uma hipótese acústica conservadora para uma sílaba
 isolada.** O aplicativo pode se abster. Ele não reconhece palavras, não verifica
@@ -24,7 +25,9 @@ python -m pip install ".[gui,dev]"
 
 Em Linux/macOS, ative com `source .venv/bin/activate`. A instalação mínima,
 sem GUI nem acesso ao microfone, é `python -m pip install .`.
-Para formantes com Praat, instale `python -m pip install ".[praat]"`.
+Praat/Parselmouth agora faz parte da instalação principal, para permitir
+comparação independente de pitch e análise de formantes. O extra `.[praat]`
+continua aceito por compatibilidade com comandos antigos.
 `pip install -r requirements.txt` continua instalando o aplicativo com GUI.
 Tkinter deve estar disponível na instalação do Python para a interface.
 Em alguns sistemas Linux, instale também Tk e PortAudio pelo gerenciador do sistema.
@@ -34,6 +37,7 @@ Em alguns sistemas Linux, instale também Tk e PortAudio pelo gerenciador do sis
 ```bash
 speech-sound-lab analyze minha_silaba.wav --expected-tone 2 --json relatorio.json --csv quadros.csv
 speech-sound-lab analyze minha_silaba.wav --reference-audio modelo.wav --skip-formants
+speech-sound-lab analyze minha_silaba.wav --pitch-method praat --skip-formants
 speech-sound-lab analyze trecho.wav --no-trim --tone-start 0.25 --tone-end 0.95
 ```
 
@@ -47,8 +51,9 @@ Opções principais:
 
 | Opção | Uso |
 |---|---|
-| `--pitch-method pyin` | Padrão: rastreamento probabilístico de F0, mais lento |
+| `--pitch-method pyin` | Alternativa de rastreamento probabilístico de F0, mais lenta |
 | `--pitch-method yin` | Alternativa rápida, com filtro de periodicidade e energia |
+| `--pitch-method praat` | Padrão: autocorrelação nativa do Praat, com decisão de vozeamento própria |
 | `--fmin 60 --fmax 500` | Faixa de F0 em Hz; ajuste à voz e inspecione avisos de borda |
 | `--expected-tone 1..5` | Alvo de estudo; não força a classificação observada |
 | `--reference-hz 180` | Referência fixa de F0 para semitons entre sessões |
@@ -74,9 +79,10 @@ atingi-lo antes do limite de segundos.
 
 ## O que mudou tecnicamente
 
-- pYIN passou a ser o padrão. A saída passa por critérios de energia absoluta,
-  energia relativa e periodicidade; silêncio e ruído não recebem automaticamente
-  um F0 confiável.
+- Praat passou a ser o padrão após comparação de cobertura em contornos rápidos.
+  Ele usa decisão nativa de vozeamento e filtros de energia. pYIN e YIN usam
+  também verificação de periodicidade; silêncio e ruído não recebem
+  automaticamente um F0 confiável.
 - A análise de pitch usa até 16 kHz com reamostragem antialiasing. Janelas e passos
   mantêm a duração temporal entre arquivos de 8, 16, 44,1 ou 48 kHz.
 - O espectrograma usa uma cópia a no máximo 24 kHz e até 4001 colunas temporais
@@ -98,6 +104,15 @@ atingi-lo antes do limite de segundos.
   de `source.sha256`, que identifica os bytes do arquivo quando disponível.
 - A avaliação de corpus mantém erros e abstenções no denominador; não infla
   acurácia descartando gravações difíceis.
+
+A decisão de usar Praat considera 36 contornos sintéticos rápidos: houve
+cobertura completa nos interiores avaliados, sem F0 ausente ou erro acima de
+50 cents, excluindo os primeiros/últimos 40 ms. Em 35 segmentos reais curtos de
+uma única voz, Praat permitiu 13 decisões de forma, contra quatro com pYIN.
+**As outras 22 gravações continuaram inconclusivas.** Essa cobertura de formas
+não mede acurácia lexical: a amostra inclui T3 parcial, tom neutro e trechos
+extraídos de contexto. Os [resultados do ensaio real](docs/REAL_AUDIO_SMOKE.md)
+e o [protocolo de validação](docs/VALIDATION.md) descrevem os limites.
 
 A [revisão técnica](docs/TECHNICAL_REVIEW.md) detalha os problemas encontrados
 e as decisões. O [protocolo de validação](docs/VALIDATION.md) explica como medir
@@ -122,15 +137,28 @@ calibra sozinha o alcance tonal completo.
 `voiced_prob` do pYIN é uma estimativa de vozeamento por quadro anterior à
 decodificação temporal. Não é probabilidade de F0 correto nem de tom correto.
 No modo YIN, o campo compatível contém periodicidade medida; o relatório
-rotula explicitamente essa diferença. Distâncias entre contornos e escores
+rotula explicitamente essa diferença. No modo Praat, ele contém a força de
+autocorrelação do candidato escolhido, também sem interpretação probabilística.
+O Praat usa sua decisão nativa de vozeamento e seus centros de quadros; as
+coordenadas não são deslocadas para fingir coincidência com os quadros do pYIN.
+Por isso, compare métodos usando os tempos exportados e a cobertura observada.
+Distâncias entre contornos e escores
 heurísticos não são notas de proficiência nem probabilidades calibradas.
+
+`praat` usa `Sound.to_pitch_ac` do Parselmouth: autocorrelação convencional,
+não a autocorrelação filtrada das versões mais recentes do Praat desktop.
+O relatório registra tanto a versão do pacote `praat-parselmouth` quanto a
+versão do motor nativo em `software.praat_native`. Uma instalação pode ter
+uma versão recente do wrapper e um motor Praat incorporado mais antigo.
+Alternar métodos é útil para investigar trajetórias incompletas ou discordantes;
+concordância entre dois estimadores não constitui referência verdadeira de F0.
 
 A comparação com `--reference-audio` mede a forma em tempo normalizado,
 diferença de registro mediano e razão de duração. Compare a mesma sílaba/tarefa
 e condições semelhantes. Uma diferença pequena não garante pronúncia correta.
 
-Formantes, intensidade relativa e VOT manual continuam disponíveis. Formantes
-LPC são exploratórios; Praat é opcional. Intensidade em dBFS ou relativa não é
+Formantes, intensidade relativa e VOT manual continuam disponíveis. Praat é
+preferido para formantes; o fallback LPC continua exploratório. Intensidade em dBFS ou relativa não é
 SPL calibrado. O início automático de voz é um auxílio para VOT, cuja resolução
 depende da janela/quadros e exige inspeção manual.
 

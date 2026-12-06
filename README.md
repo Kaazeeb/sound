@@ -1,6 +1,9 @@
 # Speech Sound Lab
 
 Aplicativo Python local para análise acústica da fala e estudo dos tons do mandarim.
+Praat é o estimador padrão de F0, com pYIN e YIN disponíveis para comparação.
+As decisões tonais são hipóteses de forma para sílabas isoladas, com abstenção
+explícita; ainda não constituem avaliação validada de pronúncia.
 
 O núcleo técnico, a interface existente, a linha de comando e os testes estão em
 [`speech_sound_lab/`](speech_sound_lab/README.md).

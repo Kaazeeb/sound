@@ -49,6 +49,10 @@ def load_audio(path: str | Path, target_sr: int | None = None, *, max_duration_s
     with sf.SoundFile(str(path)) as source:
         if source.frames * source.channels > 12_000_000:
             raise ValueError("Audio exceeds the 12 million sample memory limit; select a shorter clip")
+        if target_sr is not None:
+            resampled_frames = (source.frames * int(target_sr) + source.samplerate - 1) // source.samplerate
+            if resampled_frames > 12_000_000:
+                raise ValueError("Resampled audio exceeds the 12 million sample memory limit; select a shorter clip or lower target_sr")
         if source.frames > max_duration_s * source.samplerate:
             raise ValueError(f"Audio exceeds the {max_duration_s:g} second limit; select a shorter clip")
         if source.frames == 0:
@@ -58,7 +62,7 @@ def load_audio(path: str | Path, target_sr: int | None = None, *, max_duration_s
     warnings = []
     source_clipping_percent = float(np.mean(np.abs(y) >= 0.999) * 100)
     if source_clipping_percent >= 0.1:
-        warnings.append(f"Source channel clipping: {source_clipping_percent:.3f}% of samples at full scale before mono mixing.")
+        warnings.append(f"Possible source channel clipping: {source_clipping_percent:.3f}% of samples near full scale before mono mixing.")
     if y.ndim == 2 and y.shape[1] > 1:
         channel_rms = float(np.sqrt(np.mean(np.asarray(y, dtype=float) ** 2)))
         mono_rms = float(np.sqrt(np.mean(np.mean(y, axis=1, dtype=float) ** 2)))
@@ -113,6 +117,12 @@ class Recorder:
     def is_running(self) -> bool:
         return self._running
 
+    @property
+    def effective_duration_s(self) -> float:
+        """Recording cap constrained by the same sample budget as analysis."""
+        frames = int(min(self.max_duration_s * self._sr, 12_000_000 // self._channels))
+        return frames / self._sr
+
     def start(self, samplerate: int = 44100, device: int | None = None, channels: int = 1) -> None:
         backend = _audio_backend()
         if self._running:
@@ -121,8 +131,10 @@ class Recorder:
         self._blocks = []
         self._status_messages = []
         self._sample_count = 0
-        if not 8000 <= samplerate <= 192000 or int(samplerate) != samplerate or channels not in (1, 2):
+        if not 8000 <= samplerate <= 192000 or int(samplerate) != samplerate or isinstance(channels, bool) or channels not in (1, 2):
             raise ValueError("Use sample rate 8000..192000 and one or two channels")
+        if not np.isfinite(self.max_duration_s) or not 0 < self.max_duration_s <= 3600:
+            raise ValueError("max_duration_s must be positive and at most 3600 seconds")
         self._sr = int(samplerate)
         self._channels = int(channels)
         self._device = device
@@ -132,7 +144,8 @@ class Recorder:
                 message = str(status)
                 if message not in self._status_messages:
                     self._status_messages.append(message)
-            remaining = int(self.max_duration_s * self._sr) - self._sample_count
+            limit = int(min(self.max_duration_s * self._sr, 12_000_000 // self._channels))
+            remaining = limit - self._sample_count
             if remaining > 0:
                 block = indata[:remaining].copy()
                 self._blocks.append(block)

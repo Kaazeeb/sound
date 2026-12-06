@@ -1,2 +1,2 @@
-# Optional Praat formants and development tools.
+# Development tools; the legacy praat extra remains supported (now core).
 -e .[praat,dev]

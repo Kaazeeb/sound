@@ -50,7 +50,7 @@ class AcousticAnalyzerApp(tk.Tk):
         self.trim_var = tk.BooleanVar(value=True)
         self.top_db_var = tk.StringVar(value="30")
         self.max_formant_var = tk.StringVar(value="5500")
-        self.pitch_method_var = tk.StringVar(value="pyin")
+        self.pitch_method_var = tk.StringVar(value="praat")
         self.expected_tone_var = tk.StringVar(value="")
         self.vowel_start_var = tk.StringVar(value="")
         self.vowel_end_var = tk.StringVar(value="")
@@ -137,7 +137,7 @@ class AcousticAnalyzerApp(tk.Tk):
         ttk.Entry(parent, textvariable=self.max_formant_var, width=12).grid(row=row, column=1, sticky="we")
         row += 1
         ttk.Label(parent, text="Pitch method:").grid(row=row, column=0, sticky="w")
-        ttk.Combobox(parent, textvariable=self.pitch_method_var, values=["yin", "pyin"], state="readonly", width=12).grid(row=row, column=1, sticky="we")
+        ttk.Combobox(parent, textvariable=self.pitch_method_var, values=["praat", "pyin", "yin"], state="readonly", width=12).grid(row=row, column=1, sticky="we")
         row += 1
         ttk.Label(parent, text="Tom esperado (opcional):").grid(row=row, column=0, sticky="w")
         ttk.Combobox(parent, textvariable=self.expected_tone_var, values=["", "1", "2", "3", "4", "5"], state="readonly", width=12).grid(row=row, column=1, sticky="we")
@@ -293,7 +293,7 @@ class AcousticAnalyzerApp(tk.Tk):
         if not self.recorder.is_running or self._record_start_time is None:
             return
         elapsed = time.monotonic() - self._record_start_time
-        if elapsed >= self.recorder.max_duration_s:
+        if elapsed >= self.recorder.effective_duration_s:
             self.on_stop_record()
             return
         self.duration_var.set(f"{elapsed:.3f} s gravando")
@@ -404,6 +404,8 @@ class AcousticAnalyzerApp(tk.Tk):
             f0=self.result.f0_hz,
             voiced_prob=self.result.voiced_prob,
             burst_s=self.markers.burst_s,
+            min_voiced_prob=(self.result.params.min_voiced_prob if self.result.params.pitch_method in {"pyin", "praat"}
+                             else self.result.params.min_periodicity),
         )
         if t is None:
             messagebox.showinfo("Não encontrado", "Não encontrei início de vozeamento confiável após o burst.")
@@ -440,7 +442,7 @@ class AcousticAnalyzerApp(tk.Tk):
                 self.result,
                 input_warnings=self.buffer.warnings if self.buffer else [],
             )
-            data["markers"] = self._markers_dict()
+            data["markers"] = {name: getattr(self.result.params, name) for name in self._markers_dict()}
             write_json(path, data)
             self.status_var.set(f"JSON salvo: {Path(path).name}")
         except Exception as e:
@@ -501,14 +503,18 @@ class AcousticAnalyzerApp(tk.Tk):
         self.voicing_var.set(_fmt_marker(self.markers.voicing_onset_s))
 
     def _sync_markers_from_vars(self) -> None:
-        self.markers.vowel_start_s = _parse_optional_float(self.vowel_start_var.get())
-        self.markers.vowel_end_s = _parse_optional_float(self.vowel_end_var.get())
-        self.markers.burst_s = _parse_optional_float(self.burst_var.get())
-        self.markers.voicing_onset_s = _parse_optional_float(self.voicing_var.get())
-
-        if self.markers.vowel_start_s is not None and self.markers.vowel_end_s is not None:
-            if self.markers.vowel_end_s < self.markers.vowel_start_s:
+        markers = Markers(
+            vowel_start_s=_parse_optional_float(self.vowel_start_var.get()),
+            vowel_end_s=_parse_optional_float(self.vowel_end_var.get()),
+            burst_s=_parse_optional_float(self.burst_var.get()),
+            voicing_onset_s=_parse_optional_float(self.voicing_var.get()),
+        )
+        if any(value is not None and value < 0 for value in vars(markers).values()):
+            raise ValueError("Os marcadores devem ser não negativos.")
+        if markers.vowel_start_s is not None and markers.vowel_end_s is not None:
+            if markers.vowel_end_s <= markers.vowel_start_s:
                 raise ValueError("Vowel end deve ser maior que vowel start.")
+        self.markers = markers
 
     def _params_from_ui(self) -> AnalysisParams:
         fmin = _required_number(self.fmin_var.get(), "F0 min Hz")
@@ -521,7 +527,7 @@ class AcousticAnalyzerApp(tk.Tk):
             trim_silence=bool(self.trim_var.get()),
             trim_top_db=_required_number(self.top_db_var.get(), "Trim top dB"),
             max_formant_hz=_required_number(self.max_formant_var.get(), "Max formant Hz"),
-            pitch_method=self.pitch_method_var.get().strip().lower() or "pyin",
+            pitch_method=self.pitch_method_var.get().strip().lower() or "praat",
             expected_tone=int(self.expected_tone_var.get()) if self.expected_tone_var.get() else None,
             vowel_start_s=self.markers.vowel_start_s,
             vowel_end_s=self.markers.vowel_end_s,
@@ -640,7 +646,7 @@ def _interpretation_hints(summary: dict[str, Any]) -> list[str]:
         elif delta < -1.5:
             hints.append("F0: contorno global descendente.")
         else:
-            hints.append("F0: início e fim próximos; contorno global relativamente plano.")
+            hints.append("F0: início e fim próximos; confira o meio do contorno para distinguir nível de queda e subida.")
     if isinstance(range_st, (int, float)) and np.isfinite(range_st):
         hints.append(f"Range tonal: {range_st:.2f} semitons no trecho vozeado.")
     if isinstance(slope, (int, float)) and np.isfinite(slope):

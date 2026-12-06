@@ -1,0 +1,1317 @@
+{
+  "purpose": "Out-of-domain real-audio smoke test; NOT F0 ground truth or Mandarin tone accuracy",
+  "date_local": "2026-12-06",
+  "timezone": "Asia/Shanghai",
+  "dataset": "real-ssb22/yali-voice",
+  "source_commit": "faf0bd8a1e121243d3ad3a5b380136787c018233",
+  "source_card_url": "https://huggingface.co/datasets/real-ssb22/yali-voice/blob/faf0bd8a1e121243d3ad3a5b380136787c018233/README.md",
+  "audio_license": "GPL-3.0-or-later; recordings not redistributed in this repository",
+  "sample_selection": "a, ai, an, ang, ao, ba, bai; each source tone label 1..5; all 35 retained",
+  "recorded_voices": 1,
+  "caveats": [
+    "One recorded voice (Cheng Ya Li), contextual source recordings",
+    "Tone 1 was pitch-adjusted by the corpus producer",
+    "Tone 3 is half-third, not canonical full fall-rise",
+    "Tone 5 is neutral and unsupported by isolated shape inference",
+    "No classifier parameter tuning is performed on these clips",
+    "Audio retained in task scratch only and not redistributed"
+  ],
+  "default_backend": "praat",
+  "python_version": "3.14.0",
+  "library_versions": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "librosa": "1.0.1",
+    "soundfile": "0.14.0"
+  },
+  "praat_version": "6.1.38",
+  "parselmouth_version": "0.4.7",
+  "analysis_params": {
+    "fmin_hz": 60.0,
+    "fmax_hz": 500.0,
+    "frame_length": 1024,
+    "hop_length": 160,
+    "trim_silence": true,
+    "trim_top_db": 30.0,
+    "max_formant_hz": 5500.0,
+    "pitch_method": "pyin",
+    "analysis_sample_rate": 16000,
+    "min_voiced_prob": 0.1,
+    "min_periodicity": 0.65,
+    "min_rms_dbfs": -60.0,
+    "voicing_top_db": 40.0,
+    "reference_hz": null,
+    "expected_tone": null,
+    "tone_start_s": null,
+    "tone_end_s": null,
+    "analyze_formants": false,
+    "max_duration_s": 120.0,
+    "vowel_start_s": null,
+    "vowel_end_s": null,
+    "burst_s": null,
+    "voicing_onset_s": null
+  },
+  "praat_params": {
+    "time_step": 0.01,
+    "pitch_floor": 60.0,
+    "pitch_ceiling": 500.0,
+    "max_number_of_candidates": 15,
+    "very_accurate": false,
+    "silence_threshold": 0.03,
+    "voicing_threshold": 0.45,
+    "octave_cost": 0.01,
+    "octave_jump_cost": 0.35,
+    "voiced_unvoiced_cost": 0.14
+  },
+  "app_praat_params": {
+    "fmin_hz": 60.0,
+    "fmax_hz": 500.0,
+    "frame_length": 1024,
+    "hop_length": 160,
+    "trim_silence": true,
+    "trim_top_db": 30.0,
+    "max_formant_hz": 5500.0,
+    "pitch_method": "praat",
+    "analysis_sample_rate": 16000,
+    "min_voiced_prob": 0.1,
+    "min_periodicity": 0.65,
+    "min_rms_dbfs": -60.0,
+    "voicing_top_db": 40.0,
+    "reference_hz": null,
+    "expected_tone": null,
+    "tone_start_s": null,
+    "tone_end_s": null,
+    "analyze_formants": false,
+    "max_duration_s": 120.0,
+    "vowel_start_s": null,
+    "vowel_end_s": null,
+    "burst_s": null,
+    "voicing_onset_s": null
+  },
+  "code_sha256": {
+    "analysis.py": "fec9417c321b008828eaab96c844c7259bc8d731031d9354231e2712a4f93568",
+    "tones.py": "8d803f2fe38c4b81356aee02f6c726f6226b6dfbabe36685dedd7c0ab77fdf28",
+    "utils.py": "3e8be52e99eb4dc33315ec940eb524f65ca07eb6b938242be72e82c5e49c7b24"
+  },
+  "analyzed_files": 35,
+  "error_files": 0,
+  "pyin_shape_statuses": {
+    "ok": 4,
+    "insufficient": 29,
+    "ambiguous": 2
+  },
+  "app_praat_shape_statuses": {
+    "ok": 13,
+    "ambiguous": 10,
+    "insufficient": 12
+  },
+  "yin_shape_statuses": {
+    "insufficient": 28,
+    "ambiguous": 5,
+    "ok": 2
+  },
+  "app_praat_by_source_label": {
+    "1": {
+      "analyzed": 7,
+      "predictions": {
+        "1": 4,
+        "None": 3
+      },
+      "statuses": {
+        "ok": 4,
+        "ambiguous": 3
+      },
+      "median_voiced_percent": 100.0
+    },
+    "2": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 6,
+        "2": 1
+      },
+      "statuses": {
+        "ambiguous": 5,
+        "ok": 1,
+        "insufficient": 1
+      },
+      "median_voiced_percent": 90.47619047619048
+    },
+    "3": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 6,
+        "4": 1
+      },
+      "statuses": {
+        "ambiguous": 2,
+        "ok": 1,
+        "insufficient": 4
+      },
+      "median_voiced_percent": 80.0
+    },
+    "4": {
+      "analyzed": 7,
+      "predictions": {
+        "4": 7
+      },
+      "statuses": {
+        "ok": 7
+      },
+      "median_voiced_percent": 95.0
+    },
+    "5": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 7
+      },
+      "statuses": {
+        "insufficient": 7
+      },
+      "median_voiced_percent": 42.10526315789473
+    }
+  },
+  "pyin_by_source_label": {
+    "1": {
+      "analyzed": 7,
+      "predictions": {
+        "1": 3,
+        "None": 4
+      },
+      "statuses": {
+        "ok": 3,
+        "insufficient": 2,
+        "ambiguous": 2
+      },
+      "median_voiced_percent": 76.0
+    },
+    "2": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 7
+      },
+      "statuses": {
+        "insufficient": 7
+      },
+      "median_voiced_percent": 34.61538461538461
+    },
+    "3": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 7
+      },
+      "statuses": {
+        "insufficient": 7
+      },
+      "median_voiced_percent": 0.0
+    },
+    "4": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 6,
+        "4": 1
+      },
+      "statuses": {
+        "insufficient": 6,
+        "ok": 1
+      },
+      "median_voiced_percent": 16.666666666666664
+    },
+    "5": {
+      "analyzed": 7,
+      "predictions": {
+        "None": 7
+      },
+      "statuses": {
+        "insufficient": 7
+      },
+      "median_voiced_percent": 0.0
+    }
+  },
+  "praat_by_source_label": {
+    "1": {
+      "files": 7,
+      "shape_predictions": {
+        "1": 4,
+        "None": 3
+      },
+      "shape_statuses": {
+        "ok": 4,
+        "ambiguous": 3
+      },
+      "median_voiced_percent": 100.0
+    },
+    "2": {
+      "files": 7,
+      "shape_predictions": {
+        "None": 6,
+        "2": 1
+      },
+      "shape_statuses": {
+        "ambiguous": 6,
+        "ok": 1
+      },
+      "median_voiced_percent": 89.47368421052632
+    },
+    "3": {
+      "files": 7,
+      "shape_predictions": {
+        "None": 5,
+        "4": 2
+      },
+      "shape_statuses": {
+        "ambiguous": 2,
+        "ok": 2,
+        "insufficient": 3
+      },
+      "median_voiced_percent": 76.19047619047619
+    },
+    "4": {
+      "files": 7,
+      "shape_predictions": {
+        "4": 7
+      },
+      "shape_statuses": {
+        "ok": 7
+      },
+      "median_voiced_percent": 95.0
+    },
+    "5": {
+      "files": 7,
+      "shape_predictions": {
+        "None": 7
+      },
+      "shape_statuses": {
+        "insufficient": 7
+      },
+      "median_voiced_percent": 40.0
+    }
+  },
+  "direct_praat_comparison_scope": "Same algorithm/library as appPraat; integration reproduction only, NOT independent accuracy evidence",
+  "frame_alignment": "nearest source-time frame within 5.001 ms; no interpolation of missing F0",
+  "voicing_totals": {
+    "aligned_frames": 708,
+    "praat_only_voiced_frames": 338,
+    "neither_voiced_frames": 136,
+    "pyin_only_voiced_frames": 17
+  },
+  "conditional_pitch_agreement": {
+    "both_voiced_frames": 217,
+    "median_absolute_difference_cents": 5.705336263473271,
+    "p95_absolute_difference_cents": 58.967076466879504,
+    "within_50_cents_percent": 94.47004608294931,
+    "over_200_cents_frames": 0,
+    "octave_like_1000_to_1400_cents_frames": 0
+  },
+  "pitch_agreement_selection_bias": "agreement excludes any frames rejected by either estimator; report voicing counts alongside pitch errors",
+  "files": [
+    {
+      "path": "a1.wav",
+      "source_tone_label": 1,
+      "sha256": "f115403dc3abac0331fdc739c2d8853ad6d47998c73cdeda9b72c3a74aa52673",
+      "source_duration_s": 0.24551020408163265,
+      "pyin_voiced_percent": 72.0,
+      "pyin_shape_status": "ok",
+      "pyin_shape_prediction": 1,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 1,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 1,
+      "alignment_voicing": {
+        "aligned_frames": 20,
+        "praat_only_voiced_frames": 4
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 16,
+        "median_absolute_difference_cents": 4.618068960483868,
+        "p95_absolute_difference_cents": 20.183167676333014,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "a2.wav",
+      "source_tone_label": 2,
+      "sha256": "947d01e54c1fa49575687c8a7d91aefc89b86be92e01ce53e8aded4c169ba9ec",
+      "source_duration_s": 0.2885034013605442,
+      "pyin_voiced_percent": 28.57142857142857,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 82.6086956521739,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "neither_voiced_frames": 4,
+        "praat_only_voiced_frames": 13
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 7,
+        "median_absolute_difference_cents": 6.954579430084706,
+        "p95_absolute_difference_cents": 48.159670491147466,
+        "within_50_cents_percent": 85.71428571428571,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "a3.wav",
+      "source_tone_label": 3,
+      "sha256": "c57a7f41447938c9c2466512c21314d4e24c895b21774dbe5da98ec59bad9da6",
+      "source_duration_s": 0.2564399092970521,
+      "pyin_voiced_percent": 26.923076923076923,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 76.19047619047619,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "neither_voiced_frames": 5,
+        "praat_only_voiced_frames": 10
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 6,
+        "median_absolute_difference_cents": 3.7980427192938038,
+        "p95_absolute_difference_cents": 7.332867047145619,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "a4.wav",
+      "source_tone_label": 4,
+      "sha256": "5f5ab4d3c4c3582c3cea654bf355080c9eef1c02cf03a0e9623db30ad6fd7f28",
+      "source_duration_s": 0.2564399092970521,
+      "pyin_voiced_percent": 3.8461538461538463,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "praat_only_voiced_frames": 20
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 1,
+        "median_absolute_difference_cents": 33.10329820538769,
+        "p95_absolute_difference_cents": 33.10329820538769,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "a5.wav",
+      "source_tone_label": 5,
+      "sha256": "0cfee9d9f9ffe2e68cdfb31e97af4ed11dbf51e21c32477d96dd5adc6eacfc8b",
+      "source_duration_s": 0.2564399092970521,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 28.57142857142857,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "neither_voiced_frames": 15,
+        "praat_only_voiced_frames": 6
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ai1.wav",
+      "source_tone_label": 1,
+      "sha256": "10bcd20537ccb854f260e9bdc4331af73ef9c7fc2440c9982406e6b24657afb3",
+      "source_duration_s": 0.2002267573696145,
+      "pyin_voiced_percent": 76.19047619047619,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 16,
+        "praat_only_voiced_frames": 3
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 13,
+        "median_absolute_difference_cents": 7.745316421154058,
+        "p95_absolute_difference_cents": 17.629104189571617,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ai2.wav",
+      "source_tone_label": 2,
+      "sha256": "66cc1bc297046f9c32cb0a250e3d4b7011bf78e4387e8dbd370fe3b1a570558b",
+      "source_duration_s": 0.2385487528344671,
+      "pyin_voiced_percent": 16.666666666666664,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 2,
+      "app_praat_voiced_percent": 89.47368421052632,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 2,
+      "alignment_voicing": {
+        "aligned_frames": 19,
+        "neither_voiced_frames": 2,
+        "praat_only_voiced_frames": 15
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 2,
+        "median_absolute_difference_cents": 7.9579294648736365,
+        "p95_absolute_difference_cents": 9.067521818715765,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ai3.wav",
+      "source_tone_label": 3,
+      "sha256": "93dcedcf5d6b6422d9a7b97770f51ee13414a51bce39cb936720fa3d3bb3a4a6",
+      "source_duration_s": 0.22444444444444445,
+      "pyin_voiced_percent": 8.695652173913043,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 83.33333333333334,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 18,
+        "neither_voiced_frames": 3,
+        "praat_only_voiced_frames": 14
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 1,
+        "median_absolute_difference_cents": 2.127387307268336,
+        "p95_absolute_difference_cents": 2.127387307268336,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ai4.wav",
+      "source_tone_label": 4,
+      "sha256": "0ab04dae6189f196b64a7e0feda747be44efcb1f8de8a47fd026f9a3d2a26c42",
+      "source_duration_s": 0.24696145124716554,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 95.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 20,
+        "neither_voiced_frames": 1,
+        "praat_only_voiced_frames": 19
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ai5.wav",
+      "source_tone_label": 5,
+      "sha256": "6631c0d3ebfe196613e93448382b48ebd3aba3976494e6a4154cc6dded475091",
+      "source_duration_s": 0.21090702947845805,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 29.411764705882355,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 17,
+        "neither_voiced_frames": 12,
+        "praat_only_voiced_frames": 5
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "an1.wav",
+      "source_tone_label": 1,
+      "sha256": "6dafd67640ab562cac76453026f3b7a2abcbb0c9ffb60bc3e5405445e225a6c0",
+      "source_duration_s": 0.2873922902494331,
+      "pyin_voiced_percent": 71.42857142857143,
+      "pyin_shape_status": "ambiguous",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 1,
+      "app_praat_voiced_percent": 82.6086956521739,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 1,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "praat_only_voiced_frames": 4,
+        "pyin_only_voiced_frames": 3,
+        "neither_voiced_frames": 1
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 16,
+        "median_absolute_difference_cents": 3.9549002611398265,
+        "p95_absolute_difference_cents": 33.58935041225983,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "an2.wav",
+      "source_tone_label": 2,
+      "sha256": "6c178825f9d669f1843b0bdef3059422e0e0efba0ea9e3f5c598f083fdaa11d7",
+      "source_duration_s": 0.30596371882086165,
+      "pyin_voiced_percent": 61.29032258064516,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 88.46153846153845,
+      "yin_shape_status": "ambiguous",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 26,
+        "neither_voiced_frames": 2,
+        "praat_only_voiced_frames": 7,
+        "pyin_only_voiced_frames": 1
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 16,
+        "median_absolute_difference_cents": 8.47876550403761,
+        "p95_absolute_difference_cents": 32.14234823070701,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "an3.wav",
+      "source_tone_label": 3,
+      "sha256": "b1356128bfac435351f117a2d01a3e80c29b3fc6dd2d4e5233d5715b0f806007",
+      "source_duration_s": 0.30596371882086165,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 54.54545454545454,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "praat_only_voiced_frames": 10,
+        "neither_voiced_frames": 14
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "an4.wav",
+      "source_tone_label": 4,
+      "sha256": "32c48dfd422127a5e3fa8fa8f3e62abbbe8a27a8a8645509f2c0f531ca638120",
+      "source_duration_s": 0.30596371882086165,
+      "pyin_voiced_percent": 33.33333333333333,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 68.42105263157895,
+      "yin_shape_status": "ok",
+      "yin_shape_prediction": 4,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "neither_voiced_frames": 4,
+        "praat_only_voiced_frames": 9,
+        "pyin_only_voiced_frames": 4
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 4,
+        "median_absolute_difference_cents": 63.67438788633013,
+        "p95_absolute_difference_cents": 78.85015450930105,
+        "within_50_cents_percent": 25.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "an5.wav",
+      "source_tone_label": 5,
+      "sha256": "79d9dffcf341f039b6ab98fd53da3afde8fe516c383eabc7f0dd9ce5101ead4e",
+      "source_duration_s": 0.1384126984126984,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 9,
+        "praat_only_voiced_frames": 9
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ang1.wav",
+      "source_tone_label": 1,
+      "sha256": "8b906e079f1ded1b2eb79a30f6781e27faac527c74cdbd81920df703c2a0140c",
+      "source_duration_s": 0.2720861678004535,
+      "pyin_voiced_percent": 73.07692307692307,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 71.42857142857143,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 23,
+        "praat_only_voiced_frames": 5,
+        "pyin_only_voiced_frames": 7
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 11,
+        "median_absolute_difference_cents": 3.6580132816816047,
+        "p95_absolute_difference_cents": 14.98730533916941,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ang2.wav",
+      "source_tone_label": 2,
+      "sha256": "871536b74a489d422f6c6ade08d9b839ab43b575cd357e14ee47d4d12e7493ce",
+      "source_duration_s": 0.28959183673469385,
+      "pyin_voiced_percent": 51.724137931034484,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 91.66666666666666,
+      "yin_shape_status": "ambiguous",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "neither_voiced_frames": 3,
+        "praat_only_voiced_frames": 8
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 13,
+        "median_absolute_difference_cents": 6.639490049719399,
+        "p95_absolute_difference_cents": 14.743660196161407,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ang3.wav",
+      "source_tone_label": 3,
+      "sha256": "df44f80be865d794bc7b83ea8201371eecf7fe43b11f45634bd66731361f2891",
+      "source_duration_s": 0.28959183673469385,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 80.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 22,
+        "praat_only_voiced_frames": 14,
+        "neither_voiced_frames": 8
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ang4.wav",
+      "source_tone_label": 4,
+      "sha256": "2ba7d4641d36fcb71e940e0ab4b8a80ac6b838afda93e1348a49824c4d3432c3",
+      "source_duration_s": 0.25752834467120184,
+      "pyin_voiced_percent": 63.63636363636363,
+      "pyin_shape_status": "ok",
+      "pyin_shape_prediction": 4,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 88.23529411764706,
+      "yin_shape_status": "ok",
+      "yin_shape_prediction": 4,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 19,
+        "neither_voiced_frames": 1,
+        "praat_only_voiced_frames": 4
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 14,
+        "median_absolute_difference_cents": 64.02505336392892,
+        "p95_absolute_difference_cents": 91.1034198438568,
+        "within_50_cents_percent": 42.857142857142854,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ang5.wav",
+      "source_tone_label": 5,
+      "sha256": "a43f81ab4954f11dbec07e85992f326eeca6016e4b77f0ab2c91052ab642573b",
+      "source_duration_s": 0.13002267573696144,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 77.77777777777779,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 9,
+        "neither_voiced_frames": 2,
+        "praat_only_voiced_frames": 7
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ao1.wav",
+      "source_tone_label": 1,
+      "sha256": "6f484f5ff35d3ee6ef81bbdba9ea72daf4f20335f8f73f280cd3f43a336b621e",
+      "source_duration_s": 0.2622902494331066,
+      "pyin_voiced_percent": 76.0,
+      "pyin_shape_status": "ok",
+      "pyin_shape_prediction": 1,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 1,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "ambiguous",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 1,
+      "alignment_voicing": {
+        "aligned_frames": 22,
+        "praat_only_voiced_frames": 3,
+        "pyin_only_voiced_frames": 1
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 18,
+        "median_absolute_difference_cents": 4.839684236329589,
+        "p95_absolute_difference_cents": 14.379169827841014,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ao2.wav",
+      "source_tone_label": 2,
+      "sha256": "e8345806e757591060e5612898ad6e433807e897886b6780a0c2cf3dda95cda8",
+      "source_duration_s": 0.2622902494331066,
+      "pyin_voiced_percent": 46.15384615384615,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 90.47619047619048,
+      "yin_shape_status": "ambiguous",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 22,
+        "neither_voiced_frames": 2,
+        "praat_only_voiced_frames": 9
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 11,
+        "median_absolute_difference_cents": 2.8979825549583893,
+        "p95_absolute_difference_cents": 19.90625758185196,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ao3.wav",
+      "source_tone_label": 3,
+      "sha256": "a970c7abbe111fc2be71eb287b1964832686ce788f4f22c742dfcbd5414e1486",
+      "source_duration_s": 0.28049886621315195,
+      "pyin_voiced_percent": 7.142857142857142,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 95.65217391304348,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "praat_only_voiced_frames": 21,
+        "neither_voiced_frames": 1
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 2,
+        "median_absolute_difference_cents": 2.9305344971039204,
+        "p95_absolute_difference_cents": 3.9064976810497143,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ao4.wav",
+      "source_tone_label": 4,
+      "sha256": "2f41b280c207413f97918849fa182fdae496702462294906025f9d1c00644fff",
+      "source_duration_s": 0.2557142857142857,
+      "pyin_voiced_percent": 16.666666666666664,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "praat_only_voiced_frames": 17
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 4,
+        "median_absolute_difference_cents": 10.989105597460025,
+        "p95_absolute_difference_cents": 14.925814487469216,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ao5.wav",
+      "source_tone_label": 5,
+      "sha256": "c883ebfb27a09decf9fa88ced33f9a6f5d9fe19d9a7fa97d684427cafca1e6b3",
+      "source_duration_s": 0.23387755102040816,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 42.10526315789473,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 19,
+        "neither_voiced_frames": 11,
+        "praat_only_voiced_frames": 8
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ba1.wav",
+      "source_tone_label": 1,
+      "sha256": "844c52f58aa6722b62725187785d699f15531d52d6a52ce3d3cf86a7f769077b",
+      "source_duration_s": 0.2640816326530612,
+      "pyin_voiced_percent": 96.29629629629629,
+      "pyin_shape_status": "ambiguous",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "ambiguous",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 22
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 22,
+        "median_absolute_difference_cents": 2.777373315235465,
+        "p95_absolute_difference_cents": 9.061543079222467,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ba2.wav",
+      "source_tone_label": 2,
+      "sha256": "85600a7a42ab0d97f5f685a7853e90dd59523b2ace8e03e9a42e2dbacd7039b7",
+      "source_duration_s": 0.2640816326530612,
+      "pyin_voiced_percent": 34.61538461538461,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 22,
+        "neither_voiced_frames": 1,
+        "praat_only_voiced_frames": 12
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 9,
+        "median_absolute_difference_cents": 3.5019157626418718,
+        "p95_absolute_difference_cents": 7.128171454915346,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ba3.wav",
+      "source_tone_label": 3,
+      "sha256": "c904aed2fd33c939b85513c60fca2655e7337221ee856d71c27ea09b13a60b2b",
+      "source_duration_s": 0.22471655328798185,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 44.44444444444444,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 18,
+        "praat_only_voiced_frames": 8,
+        "neither_voiced_frames": 10
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ba4.wav",
+      "source_tone_label": 4,
+      "sha256": "81844f77cfbae50f4d02d549637a78664e168f848a7056d3d0d136954a7493d4",
+      "source_duration_s": 0.2415873015873016,
+      "pyin_voiced_percent": 12.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 20,
+        "praat_only_voiced_frames": 17
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 3,
+        "median_absolute_difference_cents": 1.732903526824714,
+        "p95_absolute_difference_cents": 7.008636283666902,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "ba5.wav",
+      "source_tone_label": 5,
+      "sha256": "92c2c09a9e680193f720ceb1e567e198d017a5403f23ac1f8bb95d24b99776b8",
+      "source_duration_s": 0.1928798185941043,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 42.857142857142854,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 15,
+        "praat_only_voiced_frames": 6,
+        "neither_voiced_frames": 9
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "bai1.wav",
+      "source_tone_label": 1,
+      "sha256": "bde546b538cd1e9fcdc3cfe22564fb25d7b6088aee9557d31101ede5971eb6ee",
+      "source_duration_s": 0.2564399092970521,
+      "pyin_voiced_percent": 84.61538461538461,
+      "pyin_shape_status": "ok",
+      "pyin_shape_prediction": 1,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 1,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 1,
+      "alignment_voicing": {
+        "aligned_frames": 21,
+        "praat_only_voiced_frames": 3
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 18,
+        "median_absolute_difference_cents": 3.2569806819484626,
+        "p95_absolute_difference_cents": 23.477235147199558,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "bai2.wav",
+      "source_tone_label": 2,
+      "sha256": "b7520040dcc9e26bade13dd80e8e53b5dd3257af4a6ee431317ca707bd7d9bce",
+      "source_duration_s": 0.2863038548752834,
+      "pyin_voiced_percent": 21.428571428571427,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ambiguous",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 100.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ambiguous",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 24,
+        "praat_only_voiced_frames": 19,
+        "pyin_only_voiced_frames": 1
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 4,
+        "median_absolute_difference_cents": 2.311948056845381,
+        "p95_absolute_difference_cents": 2.987999844534403,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "bai3.wav",
+      "source_tone_label": 3,
+      "sha256": "7eaed1f3c652ef39ebfd668df32c26e6890783b77047ec1e691fb0cc4939125f",
+      "source_duration_s": 0.24696145124716554,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 85.0,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 20,
+        "praat_only_voiced_frames": 17,
+        "neither_voiced_frames": 3
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "bai4.wav",
+      "source_tone_label": 4,
+      "sha256": "8207b80282bc62971a58a03edb8af2b88360dec95c23cb7dcf220452e7eeefc6",
+      "source_duration_s": 0.2627210884353742,
+      "pyin_voiced_percent": 25.925925925925924,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "ok",
+      "app_praat_shape_prediction": 4,
+      "app_praat_voiced_percent": 68.18181818181817,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "ok",
+      "praat_shape_prediction": 4,
+      "alignment_voicing": {
+        "aligned_frames": 22,
+        "praat_only_voiced_frames": 9,
+        "neither_voiced_frames": 7
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 6,
+        "median_absolute_difference_cents": 17.74199182933458,
+        "p95_absolute_difference_cents": 28.900829137963235,
+        "within_50_cents_percent": 100.0,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    },
+    {
+      "path": "bai5.wav",
+      "source_tone_label": 5,
+      "sha256": "003d1a38ffb20b8ecd672b2b75e470efc51e93337c6c5cc2634327c5d13006d1",
+      "source_duration_s": 0.22442176870748298,
+      "pyin_voiced_percent": 0.0,
+      "pyin_shape_status": "insufficient",
+      "pyin_shape_prediction": null,
+      "app_praat_shape_status": "insufficient",
+      "app_praat_shape_prediction": null,
+      "app_praat_voiced_percent": 16.666666666666664,
+      "yin_shape_status": "insufficient",
+      "yin_shape_prediction": null,
+      "praat_shape_status": "insufficient",
+      "praat_shape_prediction": null,
+      "alignment_voicing": {
+        "aligned_frames": 18,
+        "praat_only_voiced_frames": 3,
+        "neither_voiced_frames": 15
+      },
+      "conditional_pitch_agreement": {
+        "both_voiced_frames": 0,
+        "median_absolute_difference_cents": null,
+        "p95_absolute_difference_cents": null,
+        "within_50_cents_percent": null,
+        "over_200_cents_frames": 0,
+        "octave_like_1000_to_1400_cents_frames": 0
+      }
+    }
+  ]
+}

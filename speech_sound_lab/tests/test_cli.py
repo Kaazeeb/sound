@@ -7,8 +7,8 @@ import pandas as pd
 import soundfile as sf
 
 from acoustic_lab_gui import AnalysisParams
-from acoustic_lab_gui.cli import main
-from acoustic_lab_gui.reporting import analysis_report, file_sha256, waveform_digest
+from acoustic_lab_gui.cli import build_parser, main
+from acoustic_lab_gui.reporting import analysis_report, file_sha256, runtime_versions, waveform_digest
 
 
 def test_cli_silence_exports_strict_json_and_csv(tmp_path, capsys):
@@ -89,6 +89,24 @@ def test_waveform_digest_is_independent_of_byte_order_and_memory_layout():
     strided = np.repeat(samples, 2)[::2]
     assert waveform_digest(samples, 16000) == waveform_digest(big_endian, 16000)
     assert waveform_digest(samples, 16000) == waveform_digest(strided, 16000)
+
+
+def test_praat_choice_is_available_to_analysis_and_evaluation():
+    parser = build_parser()
+    analysis = parser.parse_args(["analyze", "voice.wav", "--pitch-method", "praat", "--reference-audio", "model.wav"])
+    evaluation = parser.parse_args(["evaluate", "data.csv", "--pitch-method", "praat"])
+    assert analysis.pitch_method == evaluation.pitch_method == "praat"
+    assert parser.parse_args(["analyze", "voice.wav"]).pitch_method == "praat"
+    assert parser.parse_args(["evaluate", "data.csv"]).pitch_method == "praat"
+
+
+def test_report_identifies_native_praat_separately_from_python_wrapper():
+    import parselmouth
+
+    versions = runtime_versions()
+    assert versions["praat-parselmouth"] == parselmouth.__version__
+    assert versions["praat_native"] == parselmouth.PRAAT_VERSION
+    assert versions["praat_native_release_date"] == parselmouth.PRAAT_VERSION_DATE
 
 
 def test_cli_evaluate_missing_audio_keeps_error_in_report(tmp_path, capsys):

@@ -102,7 +102,7 @@ def test_absent_evidence_and_duration_withhold_tone():
 @pytest.mark.parametrize("likelihood", [0.12, 0.372, 0.49])
 def test_frame_likelihood_does_not_override_valid_upstream_pitch(likelihood):
     # pYIN frame likelihood is not a posterior of the decoded F0 path. In
-    # particular a clean75Hz harmonic signal can have likelihood around0.37.
+    # particular a clean 75 Hz harmonic signal can have likelihood around 0.37.
     t, f0, probability = contour(1, base=75)
     result = classify_tone(t, f0, np.full_like(probability, likelihood))
     assert result["predicted_tone"] == 1
@@ -124,7 +124,7 @@ def test_low_f0_end_to_end_keeps_tone_despite_sub_half_frame_likelihood():
     t = np.arange(round(sr * 0.6)) / sr
     phase = 2 * np.pi * 75.0 * t
     signal = 0.2 * (0.5 * np.sin(phase) + np.sin(2 * phase) + 0.35 * np.sin(3 * phase))
-    result = analyze_audio(signal, sr, AnalysisParams(trim_silence=False, analyze_formants=False))
+    result = analyze_audio(signal, sr, AnalysisParams(pitch_method="pyin", trim_silence=False, analyze_formants=False))
     assert result.summary["voiced_percent"] > 75
     assert abs(1200 * np.log2(np.nanmedian(result.f0_hz) / 75.0)) < 25
     assert result.tone_analysis["predicted_tone"] == 1

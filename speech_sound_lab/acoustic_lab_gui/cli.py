@@ -13,7 +13,7 @@ from . import __version__
 def _analysis_options(parser: argparse.ArgumentParser, *, evaluation: bool = False) -> None:
     parser.add_argument("--fmin", type=float, default=60.0, help="Lowest expected F0 in Hz (default: 60).")
     parser.add_argument("--fmax", type=float, default=500.0, help="Highest expected F0 in Hz (default: 500).")
-    parser.add_argument("--pitch-method", choices=("pyin", "yin"), default="pyin")
+    parser.add_argument("--pitch-method", choices=("praat", "pyin", "yin"), default="praat", help="F0 backend (default: praat).")
     parser.add_argument("--reference-hz", type=float, help="Fixed positive speaker F0 reference; otherwise median per recording.")
     parser.add_argument("--no-trim", action="store_true", help="Keep leading/trailing silence in analyzed waveform.")
     parser.add_argument("--skip-formants", action="store_true", help="Skip optional vowel formant analysis.")
