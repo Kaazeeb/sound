@@ -27,6 +27,7 @@ jobs:
           cache-dependency-path: speech_sound_lab/pyproject.toml
       - run: python -m pip install --upgrade pip
       - run: python -m pip install '.[dev]'
+      - run: python scripts/diagnose_dsp.py
       - run: python -m pytest -q
       - run: python -m ruff check .
       - run: speech-sound-lab --help

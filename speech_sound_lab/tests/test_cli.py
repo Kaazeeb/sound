@@ -8,7 +8,7 @@ import soundfile as sf
 
 from acoustic_lab_gui import AnalysisParams
 from acoustic_lab_gui.cli import main
-from acoustic_lab_gui.reporting import analysis_report, file_sha256
+from acoustic_lab_gui.reporting import analysis_report, file_sha256, waveform_digest
 
 
 def test_cli_silence_exports_strict_json_and_csv(tmp_path, capsys):
@@ -20,6 +20,8 @@ def test_cli_silence_exports_strict_json_and_csv(tmp_path, capsys):
     result = json.loads(report.read_text(encoding="utf-8"), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
     assert result["schema_version"] == "1.0"
     assert result["source"]["sha256"] == file_sha256(audio)
+    assert result["input_waveform"]["sample_rate_hz"] == 16000
+    assert result["input_waveform"]["sample_count"] == 8000
     assert result["tone_analysis"]["predicted_tone"] is None
     assert result["summary"]["f0_median_hz"] is None
     frames = pd.read_csv(csv)
@@ -70,6 +72,23 @@ def test_report_sanitizes_nested_numpy_and_missing_values():
     assert decoded["summary"]["number"] is None
     assert decoded["tone_analysis"]["array"] == [None, None, 2.0]
     assert decoded["diagnostics"]["flag"] is True
+    assert decoded["source"]["sha256"] is None
+    first_digest = decoded["input_waveform"]["sha256"]
+    fake.original_y[8] = 0.125
+    changed_waveform = analysis_report(fake)
+    assert changed_waveform["input_waveform"]["sha256"] != first_digest
+    fake.sr = 8000
+    changed_rate = analysis_report(fake)
+    assert changed_rate["input_waveform"]["sha256"] != changed_waveform["input_waveform"]["sha256"]
+    assert json.loads(json.dumps(changed_rate, allow_nan=False))["input_waveform"]["sample_rate_hz"] == 8000
+
+
+def test_waveform_digest_is_independent_of_byte_order_and_memory_layout():
+    samples = np.array([0.0, 0.125, -0.25, 0.5], dtype=np.float32)
+    big_endian = samples.astype(">f4")
+    strided = np.repeat(samples, 2)[::2]
+    assert waveform_digest(samples, 16000) == waveform_digest(big_endian, 16000)
+    assert waveform_digest(samples, 16000) == waveform_digest(strided, 16000)
 
 
 def test_cli_evaluate_missing_audio_keeps_error_in_report(tmp_path, capsys):

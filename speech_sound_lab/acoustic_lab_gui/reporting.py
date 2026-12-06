@@ -7,7 +7,10 @@ from hashlib import sha256
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 import platform
+import struct
 from typing import Any, TYPE_CHECKING
+
+import numpy as np
 
 from . import __version__
 from .utils import to_jsonable, write_json
@@ -24,6 +27,35 @@ def file_sha256(path: str | Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def waveform_digest(y: np.ndarray, sr: int) -> dict[str, Any]:
+    """Fingerprint exactly the mono waveform supplied to analysis, before trim.
+
+    Version 1 hashes a domain tag, sample rate and sample count as unsigned
+    little-endian 64-bit integers, then contiguous IEEE-754 float32 samples in
+    little-endian order. The digest therefore distinguishes playback rates and
+    is stable across native byte order and array memory layouts. This is exact
+    sample provenance, not a perceptual fingerprint or proof of authenticity.
+    """
+    if isinstance(sr, bool) or not isinstance(sr, (int, np.integer)) or sr <= 0:
+        raise ValueError("Waveform fingerprint requires a positive integer sample rate.")
+    samples = np.asarray(y)
+    if samples.ndim != 1 or samples.dtype.kind not in "iuf" or not np.isfinite(samples).all():
+        raise ValueError("Waveform fingerprint requires finite, real mono samples.")
+    samples = np.ascontiguousarray(samples, dtype="<f4")
+    if not np.isfinite(samples).all():
+        raise ValueError("Waveform fingerprint samples exceed float32 range.")
+    digest = sha256(b"speech_sound_lab:mono-f32le:v1\x00")
+    digest.update(struct.pack("<QQ", int(sr), len(samples)))
+    digest.update(memoryview(samples).cast("B"))
+    return {
+        "sha256": digest.hexdigest(),
+        "format": "mono-f32le-v1",
+        "sample_rate_hz": int(sr),
+        "sample_count": len(samples),
+        "stage": "mono input to analysis, before trimming, DC removal or pitch resampling",
+    }
 
 
 def runtime_versions() -> dict[str, str | None]:
@@ -53,6 +85,7 @@ def analysis_report(result: AnalysisResult, source: str | Path | None = None,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "software": runtime_versions(),
         "source": source_info,
+        "input_waveform": waveform_digest(result.original_y, result.sr),
         "input_warnings": list(input_warnings or []),
         "parameters": asdict(result.params),
         "time_basis": {
@@ -74,4 +107,4 @@ def analysis_report(result: AnalysisResult, source: str | Path | None = None,
     return to_jsonable(report)
 
 
-__all__ = ["analysis_report", "file_sha256", "runtime_versions", "write_json", "SCHEMA_VERSION"]
+__all__ = ["analysis_report", "file_sha256", "waveform_digest", "runtime_versions", "write_json", "SCHEMA_VERSION"]

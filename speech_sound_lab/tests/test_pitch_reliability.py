@@ -206,3 +206,11 @@ def test_source_sample_budget_counts_channels_before_conversion():
     too_large = np.broadcast_to(np.zeros(1), (6000001, 2))
     with pytest.raises(ValueError, match="source-sample budget"):
         analyze(too_large, sr=96000)
+
+
+@pytest.mark.parametrize("method", ["yin", "pyin"])
+@pytest.mark.parametrize("frequency", [15, 30])
+def test_out_of_range_pure_sinusoid_is_not_relabelled_as_in_range_pitch(method, frequency):
+    t = np.arange(9600) / 16000
+    result = analyze(0.25 * np.sin(2 * np.pi * frequency * t), pitch_method=method)
+    assert np.mean(result.voiced_flag) < 0.1
