@@ -40,6 +40,14 @@ implementava identificação tonal.
 6. Relatórios carregam parâmetros, versões, diagnósticos e coordenadas de origem.
 7. A avaliação compara previsões cegas aos rótulos e contabiliza todas as linhas.
 
+A memória é limitada por duração e também por 12 milhões de amostras de entrada
+somadas entre canais. O espectrograma é calculado separadamente em até 24 kHz e
+4001 colunas; sua resolução visual não define a resolução da trajetória de F0.
+O áudio mono recebido pelo motor ganha um digest SHA-256 canônico com taxa e
+contagem de amostras, antes de trim/DC/reamostragem. Assim, gravações ainda não
+salvas também têm identificação reproduzível. O hash do arquivo, quando existe,
+permanece separado: formatos/cabeçalhos distintos podem conter as mesmas amostras.
+
 A escolha de pYIN é pragmática: o projeto já dependia de librosa, a API oferece
 vozeamento e rastreamento temporal e dispensa modelos externos. Ela não
 significa superioridade demonstrada a Praat, REAPER, CREPE ou outros métodos em

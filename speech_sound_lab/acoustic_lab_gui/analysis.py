@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy.linalg import solve_toeplitz
-from scipy.signal import resample_poly
+from scipy.signal import resample_poly, freqz, find_peaks
 from math import gcd
 
 from .utils import ensure_mono_float32, robust_segment_stats, seconds_to_sample, semitone_relative
@@ -24,7 +24,10 @@ class AnalysisParams:
     max_formant_hz: float = 5500.0
     pitch_method: str = "pyin"
     analysis_sample_rate: int = 16000
-    min_voiced_prob: float = 0.5
+    # Frame-local pYIN evidence is pitch/window dependent, not the posterior of
+    # its decoded path. Reject the no-trough floor, then combine path + energy
+    # + actual periodicity instead of imposing a spurious 50% confidence rule.
+    min_voiced_prob: float = 0.1
     min_periodicity: float = 0.65
     min_rms_dbfs: float = -60.0
     voicing_top_db: float = 40.0
@@ -218,6 +221,7 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
             # Compatibility field, explicitly labeled in diagnostics: this is
             # measured periodicity, never a calibrated voicing probability.
             voiced_prob = periodicity.copy()
+            voiced_flag &= _pitch_has_period_peak(pitch_y, f0, periodicity, analysis_sr, frame_length, hop_length)
         voiced_flag &= energy_gate & (periodicity >= params.min_periodicity)
         if params.pitch_method == "pyin":
             voiced_flag &= voiced_prob >= params.min_voiced_prob
@@ -290,6 +294,7 @@ def analyze_audio(y: np.ndarray, sr: int, params: AnalysisParams | None = None) 
         "spectrogram_hop_length": spec_hop,
         "spectrogram_n_fft": n_fft,
         "probability_kind": "pyin_frame_voicing_probability" if params.pitch_method == "pyin" else "normalized_autocorrelation_not_probability",
+        "yin_period_peak_gate": params.pitch_method == "yin",
         "time_coordinates": "seconds relative to retained audio; source time = time_s + trim_offset_s",
         "source_duration_s": len(original_y) / sr,
         "trim_offset_s": trim_offset_s,
@@ -338,6 +343,34 @@ def _pitch_periodicity(y: np.ndarray, f0: np.ndarray, sr: int, frame_length: int
         if denominator > 1e-15:
             out[index] = np.clip(np.dot(left, right) / denominator, 0, 1)
     return out
+
+
+def _pitch_has_period_peak(y: np.ndarray, f0: np.ndarray, periodicity: np.ndarray,
+                           sr: int, frame_length: int, hop_length: int) -> np.ndarray:
+    """Require a correlation peak near a YIN candidate, not just similarity.
+
+    Slow drift has high correlation at short lags but no period there. Bracket
+    the candidate by +/-10% of its period; genuine periods exceed both sides.
+    This rejects YIN's boundary fallback without pretending to identify speech.
+    """
+    padded = np.pad(y, (frame_length // 2, frame_length // 2))
+    supported = np.zeros(len(f0), dtype=bool)
+    for index, frequency in enumerate(f0):
+        if not np.isfinite(frequency) or frequency <= 0:
+            continue
+        lag = int(round(sr / frequency))
+        radius = max(2, round(lag * 0.1))
+        if lag - radius < 1 or lag + radius >= frame_length - 2:
+            continue
+        frame = padded[index * hop_length:index * hop_length + frame_length].astype(float)
+        frame -= np.mean(frame)
+        neighbor_scores = []
+        for neighbor in (lag - radius, lag + radius):
+            left, right = frame[:-neighbor], frame[neighbor:]
+            denominator = np.sqrt(np.dot(left, left) * np.dot(right, right))
+            neighbor_scores.append(np.dot(left, right) / denominator if denominator > 1e-15 else 0.0)
+        supported[index] = periodicity[index] > max(neighbor_scores) + 1e-4
+    return supported
 
 
 # ----------------------------- summary metrics -----------------------------
@@ -624,10 +657,28 @@ def _lpc_formants_one_frame(frame: np.ndarray, sr: int, order: int, max_formant_
     candidates = []
     for f, b in sorted(zip(freqs, bw), key=lambda x: x[0]):
         if 90.0 <= f <= max_formant_hz and 20.0 <= b <= 700.0:
-            candidates.append(float(f))
+            candidates.append((float(f), float(b)))
+    if not candidates:
+        return []
+    # Not every LPC pole is a formant. Excess model order can create broad
+    # poles between real resonances, shifting F2/F3 labels if merely sorted.
+    # Require a distinct peak in the model's spectral envelope and retain the
+    # nearest eligible pole for each peak. No pitch harmonics are introduced:
+    # this is the all-pole envelope, not the waveform FFT.
+    frequencies, response = freqz([1.0], a, worN=2048, fs=sr)
+    envelope_db = 20 * np.log10(np.maximum(np.abs(response), 1e-12))
+    peaks, _ = find_peaks(envelope_db, prominence=3.0)
+    supported = []
+    for peak in peaks:
+        peak_hz = frequencies[peak]
+        if not 90 <= peak_hz <= max_formant_hz:
+            continue
+        frequency, bandwidth = min(candidates, key=lambda item: abs(item[0] - peak_hz))
+        if abs(frequency - peak_hz) <= max(80, bandwidth / 2):
+            supported.append(frequency)
     # Remove near-duplicates.
     cleaned: list[float] = []
-    for f in candidates:
+    for f in sorted(supported):
         if not cleaned or abs(f - cleaned[-1]) > 80.0:
             cleaned.append(f)
     return cleaned

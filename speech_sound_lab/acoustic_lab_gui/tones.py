@@ -24,7 +24,6 @@ _GRID = np.linspace(0.04, 0.96, 25)
 _MIN_VOICED_FRAMES = 12
 _MIN_DURATION_S = 0.12
 _MAX_DURATION_S = 2.0
-_MIN_PROBABILITY = 0.35
 _NAMES = {1: "level", 2: "rising", 3: "falling-rising", 4: "falling"}
 
 
@@ -89,7 +88,11 @@ def _prepare_contour(
     ):
         raise ValueError("voiced_prob must lie in [0, 1] or be NaN")
 
-    valid = np.isfinite(f0) & (f0 > 0) & (probability >= _MIN_PROBABILITY)
+    # Finite F0 has already passed the caller's voicing decision. A pYIN
+    # frame-local likelihood is not confidence in the Viterbi path: clean low
+    # voices can have likelihoods below 0.5. Do not apply a second universal
+    # likelihood threshold at the tone stage.
+    valid = np.isfinite(f0) & (f0 > 0) & np.isfinite(probability) & (probability > 0)
     indices = np.flatnonzero(valid)
     contour = _Contour(
         grid_st=np.full(len(_GRID), np.nan), duration_s=0.0,
@@ -139,8 +142,6 @@ def _prepare_contour(
         contour.reasons.append("fragmented_voicing_or_multiple_syllables")
     if contour.voiced_fraction < 0.70:
         contour.reasons.append("insufficient_voiced_coverage")
-    if contour.probability_median < 0.5:
-        contour.reasons.append("weak_voicing_evidence")
 
     # Smooth *within* contiguous runs only. Never invent a valley in a creaky
     # interruption or join separate syllables through their unvoiced interval.
@@ -257,6 +258,12 @@ def classify_tone(
     semitone origin, not the shape decision. It cannot by itself establish a
     speaker's high and low tonal registers.
 
+    Finite positive F0 is assumed to have passed the caller's voicing filter
+    (as it does in ``analyze_audio``). The magnitude of ``voiced_prob`` is
+    descriptive: pYIN frame likelihood, decoded voicing, and pitch correctness
+    are different quantities. Zero or missing evidence is excluded, but there
+    is no second universal likelihood threshold at the tone stage.
+
     The ``heuristic_score`` is ``1 / (1 + best_RMSE_in_semitones)``. It is a
     transparent goodness-of-fit transform, **not a probability or a grade**.
     ``candidate_distances_st`` are residual RMSEs to bounded, shifted shape
@@ -286,6 +293,7 @@ def classify_tone(
         "matches_expected": None,
         "heuristic_score": None,
         "score_kind": "inverse_rmse_not_probability_or_pronunciation_grade",
+        "voicing_policy": "caller_gated_finite_f0_with_nonzero_evidence",
         "candidate_distances_st": {},
         "separation_margin_st": None,
         "features": {

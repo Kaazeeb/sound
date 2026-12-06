@@ -70,12 +70,13 @@ def lpc_diagnostics():
                 corr /= corr[0]
                 corr[0] += 1e-6
                 coefficients = np.r_[1, solve_toeplitz((corr[:-1], corr[:-1]), -corr[1:])]
-                roots = np.roots(coefficients)
-                roots = roots[np.imag(roots) >= 0.01]
-                frequencies = np.angle(roots) * 7000 / (2 * np.pi)
-                bandwidths = -7000 / np.pi * np.log(np.maximum(abs(roots), 1e-12))
-                poles = sorted(zip(frequencies.tolist(), bandwidths.tolist()))
-                pole_rows.append(dict(order=order, preemphasis=preemphasis, frequency_bandwidth_hz=poles))
+                for estimator, polynomial in (("autocorrelation", coefficients), ("burg", librosa.lpc(prepared, order=order))):
+                    roots = np.roots(polynomial)
+                    roots = roots[np.imag(roots) >= 0.01]
+                    frequencies = np.angle(roots) * 7000 / (2 * np.pi)
+                    bandwidths = -7000 / np.pi * np.log(np.maximum(abs(roots), 1e-12))
+                    poles = sorted(zip(frequencies.tolist(), bandwidths.tolist()))
+                    pole_rows.append(dict(estimator=estimator, order=order, preemphasis=preemphasis, frequency_bandwidth_hz=poles))
         rows.append(dict(source_sr=sr, measured=result, poles=pole_rows))
     return rows
 

@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             payload = analysis_report(result, source=args.audio, input_warnings=audio.warnings)
             if args.reference_audio is not None:
                 from dataclasses import replace
-                from .reporting import file_sha256
+                from .reporting import file_sha256, waveform_digest
                 from .tones import compare_contours
 
                 reference_audio = load_audio(args.reference_audio, max_duration_s=params.max_duration_s)
@@ -117,6 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     selected &= result.times <= params.tone_end_s
                 payload["reference_comparison"] = {
                     "source": {"file": args.reference_audio.name, "sha256": file_sha256(args.reference_audio)},
+                    "input_waveform": waveform_digest(reference.original_y, reference.sr),
                     "reference_tone_analysis": reference.tone_analysis,
                     "reference_diagnostics": reference.diagnostics,
                     "input_warnings": reference_audio.warnings,

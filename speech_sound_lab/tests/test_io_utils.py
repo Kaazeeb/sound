@@ -56,6 +56,14 @@ def test_loader_enforces_duration_before_reading(tmp_path):
         load_audio(path, max_duration_s=0.5)
 
 
+def test_loader_keeps_clipping_evidence_before_stereo_mix(tmp_path):
+    path = tmp_path / "clipped-channel.wav"
+    sf.write(path, np.column_stack([np.ones(800), np.zeros(800)]), 16000, subtype="FLOAT")
+    buffer = load_audio(path)
+    assert np.max(buffer.y) == 0.5
+    assert any("clipping" in warning for warning in buffer.warnings)
+
+
 def test_recorder_preserves_device_warnings_and_releases_stream(monkeypatch):
     from acoustic_lab_gui import audio_io
 

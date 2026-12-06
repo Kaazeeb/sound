@@ -89,14 +89,45 @@ def test_no_reliable_contour_abstains_and_serializes(f0):
     json.dumps(result, allow_nan=False)
 
 
-def test_probability_and_duration_are_real_gates():
+def test_absent_evidence_and_duration_withhold_tone():
     t, f0, probability = contour(2)
-    low = classify_tone(t, f0, np.full_like(probability, 0.2))
-    weak = classify_tone(t, f0, np.full_like(probability, 0.4))
+    absent = classify_tone(t, f0, np.zeros_like(probability))
+    unknown = classify_tone(t, f0, np.full_like(probability, np.nan))
     short = classify_tone(t / 10, f0, probability)
-    assert low["predicted_tone"] is None
-    assert "weak_voicing_evidence" in weak["reasons"]
+    assert absent["predicted_tone"] is None
+    assert unknown["predicted_tone"] is None
     assert "voiced_span_too_short" in short["reasons"]
+
+
+@pytest.mark.parametrize("likelihood", [0.12, 0.372, 0.49])
+def test_frame_likelihood_does_not_override_valid_upstream_pitch(likelihood):
+    # pYIN frame likelihood is not a posterior of the decoded F0 path. In
+    # particular a clean75Hz harmonic signal can have likelihood around0.37.
+    t, f0, probability = contour(1, base=75)
+    result = classify_tone(t, f0, np.full_like(probability, likelihood))
+    assert result["predicted_tone"] == 1
+    assert result["features"]["voicing_evidence_median"] == pytest.approx(likelihood)
+
+
+def test_low_quality_random_pitch_still_abstains():
+    t, _, p = contour(1)
+    f0 = np.random.default_rng(3).uniform(80, 350, len(t))
+    result = classify_tone(t, f0, p)
+    assert result["predicted_tone"] is None
+    assert "unstable_pitch_tracking" in result["reasons"]
+
+
+def test_low_f0_end_to_end_keeps_tone_despite_sub_half_frame_likelihood():
+    from acoustic_lab_gui.analysis import AnalysisParams, analyze_audio
+
+    sr = 16000
+    t = np.arange(round(sr * 0.6)) / sr
+    phase = 2 * np.pi * 75.0 * t
+    signal = 0.2 * (0.5 * np.sin(phase) + np.sin(2 * phase) + 0.35 * np.sin(3 * phase))
+    result = analyze_audio(signal, sr, AnalysisParams(trim_silence=False, analyze_formants=False))
+    assert result.summary["voiced_percent"] > 75
+    assert abs(1200 * np.log2(np.nanmedian(result.f0_hz) / 75.0)) < 25
+    assert result.tone_analysis["predicted_tone"] == 1
 
 
 def test_multiple_voiced_runs_abstain_without_filling_the_gap():

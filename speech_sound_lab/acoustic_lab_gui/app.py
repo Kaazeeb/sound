@@ -33,6 +33,7 @@ class AcousticAnalyzerApp(tk.Tk):
         self._record_start_time: float | None = None
         self._analyzing = False
         self._analysis_queue: queue.Queue = queue.Queue()
+        self._marker_axis: tuple[bool, float] | None = None
 
         self._build_variables()
         self._build_ui()
@@ -230,6 +231,7 @@ class AcousticAnalyzerApp(tk.Tk):
             self.result = None
             self.report_text.delete("1.0", tk.END)
             self.markers = Markers()
+            self._marker_axis = None
             self._sync_marker_vars_from_markers()
             self.file_var.set(str(Path(path).name))
             self.duration_var.set(f"{self.buffer.duration_s:.3f} s")
@@ -278,6 +280,7 @@ class AcousticAnalyzerApp(tk.Tk):
             self.result = None
             self.report_text.delete("1.0", tk.END)
             self.markers = Markers()
+            self._marker_axis = None
             self._sync_marker_vars_from_markers()
             self.file_var.set("recording.wav não salvo")
             self.duration_var.set(f"{self.buffer.duration_s:.3f} s")
@@ -320,10 +323,8 @@ class AcousticAnalyzerApp(tk.Tk):
         self.status_var.set("Analisando...")
         self.update_idletasks()
         try:
-            if self.result is not None and (
-                bool(self.trim_var.get()) != self.result.params.trim_silence
-                or _required_number(self.top_db_var.get(), "Trim top dB") != self.result.params.trim_top_db
-            ):
+            current_axis = (bool(self.trim_var.get()), _required_number(self.top_db_var.get(), "Trim top dB"))
+            if self._marker_axis is not None and current_axis != self._marker_axis:
                 # Markers were placed on the previous retained-audio axis.
                 # Discard them when that axis changes rather than silently
                 # measuring a different vowel or VOT interval.
@@ -333,6 +334,8 @@ class AcousticAnalyzerApp(tk.Tk):
             params = self._params_from_ui()
             buffer = self.buffer
             self.result = None  # exports must never use a stale analysis
+            self._update_report()
+            self._redraw()
             def worker():
                 try:
                     result = analyze_audio(buffer.y, buffer.sr, params=params)
@@ -358,6 +361,7 @@ class AcousticAnalyzerApp(tk.Tk):
             messagebox.showerror("Erro na análise", str(error))
             return
         self.result = result
+        self._marker_axis = (result.params.trim_silence, result.params.trim_top_db)
         self.duration_var.set(f"{result.duration_s:.3f} s analisados")
         self._update_report()
         self._redraw()
@@ -416,6 +420,7 @@ class AcousticAnalyzerApp(tk.Tk):
         if not path:
             return
         try:
+            self._check_export_path(path)
             df = self.result.timeseries_dataframe()
             df.to_csv(path, index=False)
             self.status_var.set(f"CSV salvo: {Path(path).name}")
@@ -430,6 +435,7 @@ class AcousticAnalyzerApp(tk.Tk):
         if not path:
             return
         try:
+            self._check_export_path(path)
             data = analysis_report(
                 self.result,
                 input_warnings=self.buffer.warnings if self.buffer else [],
@@ -448,12 +454,18 @@ class AcousticAnalyzerApp(tk.Tk):
         if not path:
             return
         try:
+            self._check_export_path(path)
             self.figure.savefig(path, dpi=150, bbox_inches="tight")
             self.status_var.set(f"PNG salvo: {Path(path).name}")
         except Exception as e:
             messagebox.showerror("Erro ao salvar plot", str(e))
 
     # ---------------------------------------------------------------- markers/params
+
+    def _check_export_path(self, path: str) -> None:
+        if self.buffer is not None and self.buffer.path is not None:
+            if Path(path).resolve() == self.buffer.path.resolve():
+                raise ValueError("A exportação não pode substituir o arquivo de áudio de origem.")
 
     def _on_plot_click(self, event) -> None:
         if event.xdata is None or self._analyzing or self.result is None:

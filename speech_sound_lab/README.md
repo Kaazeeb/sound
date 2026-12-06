@@ -67,6 +67,10 @@ A primeira chamada de pYIN pode demorar por causa de importação/compilação d
 Numba. O programa limita arquivos a 120 segundos por padrão; o uso recomendado
 é uma sílaba por análise. Na API, `max_duration_s` permite um limite explícito
 de até 3600 segundos. Isso não transforma a classificação em análise de frases.
+Há também um limite independente de **12 milhões de amostras de origem**, somadas
+entre canais, verificado antes da conversão. Aumentar o limite de duração não
+remove esse limite de memória; arquivos multicanal ou em taxas altas podem
+atingi-lo antes do limite de segundos.
 
 ## O que mudou tecnicamente
 
@@ -75,6 +79,9 @@ de até 3600 segundos. Isso não transforma a classificação em análise de fra
   um F0 confiável.
 - A análise de pitch usa até 16 kHz com reamostragem antialiasing. Janelas e passos
   mantêm a duração temporal entre arquivos de 8, 16, 44,1 ou 48 kHz.
+- O espectrograma usa uma cópia a no máximo 24 kHz e até 4001 colunas temporais
+  para limitar memória de visualização. Essa redução visual não reduz os quadros
+  de pitch nem altera o áudio reproduzido ou a taxa usada para formantes.
 - A janela é ampliada quando necessário para conter pelo menos três períodos
   na frequência mínima. Não há redução silenciosa que inviabilize vozes graves.
 - Entrada, parâmetros, limites temporais e valores não finitos são validados.
@@ -85,6 +92,10 @@ de até 3600 segundos. Isso não transforma a classificação em análise de fra
   recusa decisões sem evidência suficiente. Não interpola através de lacunas longas.
 - Relatórios registram parâmetros, versões das bibliotecas, SHA-256 do arquivo na CLI,
   origem temporal, método de confiança e valores ausentes como JSON `null`.
+- Toda análise exportada também identifica o áudio mono efetivamente recebido
+  pelo motor, mesmo quando vem do gravador/GUI: `input_waveform.sha256` inclui
+  amostras float32 em ordem little-endian, taxa e contagem de amostras. É separado
+  de `source.sha256`, que identifica os bytes do arquivo quando disponível.
 - A avaliação de corpus mantém erros e abstenções no denominador; não infla
   acurácia descartando gravações difíceis.
 
